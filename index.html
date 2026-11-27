@@ -261,6 +261,13 @@
                     <button id="fullscreen-preview-btn" title="Fullscreen Preview" class="hidden p-1.5 rounded-lg hover:bg-elevated text-muted hover:text-ink transition-colors cursor-pointer">
                         <i id="fullscreen-icon" data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
                     </button>
+                    <input type="file" id="upload-file-input" class="hidden" accept=".html,.htm,.js,.jsx,.ts,.tsx,.css,.py,.json,.svg,.txt,.md">
+                    <button id="upload-code-btn" class="px-2.5 py-1.5 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink transition-colors cursor-pointer">
+                        Upload
+                    </button>
+                    <button id="paste-code-btn" class="px-2.5 py-1.5 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink transition-colors cursor-pointer">
+                        Paste
+                    </button>
                     <button id="copy-code-btn" class="px-2.5 py-1.5 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink transition-colors cursor-pointer">
                         Copy
                     </button>
@@ -271,8 +278,19 @@
             </div>
 
             <!-- Code -->
-            <div id="ws-view-code" class="flex-1 overflow-auto p-5 font-mono text-sm bg-canvas/50">
-                <pre class="m-0"><code id="main-code-display" class="language-html text-muted leading-relaxed">// Your code will appear here</code></pre>
+            <div id="ws-view-code" class="flex-1 overflow-auto p-5 font-mono text-sm bg-canvas/50 relative">
+                <pre id="code-pre-wrap" class="m-0"><code id="main-code-display" class="language-html text-muted leading-relaxed">// Your code will appear here</code></pre>
+                <div id="paste-code-modal" class="hidden absolute inset-3 bg-card border border-line rounded-xl p-3.5 flex-col gap-2.5 shadow-xl z-10">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-medium text-ink">Paste or Edit Code</span>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" id="cancel-paste-btn" class="px-2.5 py-1 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink cursor-pointer">Cancel</button>
+                            <button type="button" id="apply-paste-btn" class="px-3 py-1 rounded-lg bg-accent text-accentText text-xs font-medium hover:opacity-90 cursor-pointer">Load Code</button>
+                        </div>
+                    </div>
+                    <textarea id="paste-code-textarea" placeholder="Paste your existing code here..."
+                        class="flex-1 w-full bg-canvas border border-line rounded-xl p-3 font-mono text-xs text-ink resize-none focus:outline-none focus:border-ink/40"></textarea>
+                </div>
             </div>
 
             <!-- Preview -->
@@ -485,6 +503,13 @@
             devBadge: document.getElementById('dev-badge'),
             fullscreenPreviewBtn: document.getElementById('fullscreen-preview-btn'),
             fullscreenIcon: document.getElementById('fullscreen-icon'),
+            uploadFileInput: document.getElementById('upload-file-input'),
+            uploadCodeBtn: document.getElementById('upload-code-btn'),
+            pasteCodeBtn: document.getElementById('paste-code-btn'),
+            pasteCodeModal: document.getElementById('paste-code-modal'),
+            pasteCodeTextarea: document.getElementById('paste-code-textarea'),
+            cancelPasteBtn: document.getElementById('cancel-paste-btn'),
+            applyPasteBtn: document.getElementById('apply-paste-btn'),
             copyCodeBtn: document.getElementById('copy-code-btn'),
             downloadCodeBtn: document.getElementById('download-code-btn'),
             previewIframe: document.getElementById('preview-iframe'),
@@ -918,13 +943,14 @@
             let match, best = null;
             while ((match = completeRegex.exec(text)) !== null) {
                 const lang = (match[1] || 'html').toLowerCase();
+                if (lang === 'diff' || lang === 'patch') continue;
                 const code = match[2].trim();
                 if (!best || code.length > best.code.length) best = { lang, code, isTruncated: false };
             }
             if (best) return best;
 
             const unclosedMatch = text.match(/```([a-zA-Z0-9_-]*)\n([\s\S]+)$/);
-            if (unclosedMatch) {
+            if (unclosedMatch && unclosedMatch[1] !== 'diff') {
                 return {
                     lang: (unclosedMatch[1] || 'html').toLowerCase(),
                     code: unclosedMatch[2].trim(),
@@ -932,6 +958,56 @@
                 };
             }
             return null;
+        }
+
+        function parseSearchReplaceBlocks(text) {
+            const blocks = [];
+            const regex = /<<<<<<< SEARCH\r?\n([\s\S]*?)\r?\n=======\r?\n([\s\S]*?)\r?\n>>>>>>> REPLACE/g;
+            let match;
+            while ((match = regex.exec(text)) !== null) {
+                blocks.push({ search: match[1], replace: match[2] });
+            }
+            return blocks;
+        }
+
+        function applySearchReplaceBlocks(sourceCode, blocks) {
+            let updated = sourceCode;
+            let appliedCount = 0;
+
+            for (const { search, replace } of blocks) {
+                if (!search) continue;
+                if (updated.includes(search)) {
+                    updated = updated.replace(search, () => replace);
+                    appliedCount++;
+                } else {
+                    // Fallback: match ignoring trailing whitespace per line
+                    const normLines = (s) => s.split(/\r?\n/).map(l => l.trimEnd());
+                    const srcLines = updated.split(/\r?\n/);
+                    const searchLines = normLines(search);
+                    for (let i = 0; i <= srcLines.length - searchLines.length; i++) {
+                        let allMatch = true;
+                        for (let j = 0; j < searchLines.length; j++) {
+                            if (srcLines[i + j].trimEnd() !== searchLines[j]) {
+                                allMatch = false;
+                                break;
+                            }
+                        }
+                        if (allMatch) {
+                            srcLines.splice(i, searchLines.length, ...replace.split(/\r?\n/));
+                            updated = srcLines.join('\n');
+                            appliedCount++;
+                            break;
+                        }
+                    }
+                }
+            }
+            return { updated, appliedCount };
+        }
+
+        function detectLanguageFromFilename(filename) {
+            const ext = (filename.split('.').pop() || '').toLowerCase();
+            const map = { html: 'html', htm: 'html', js: 'javascript', jsx: 'javascript', ts: 'typescript', tsx: 'typescript', py: 'python', css: 'css', json: 'json', svg: 'svg' };
+            return map[ext] || 'html';
         }
 
         function isCodeIncomplete(code, lang = 'html', finishReason = 'stop') {
@@ -986,35 +1062,70 @@
             state.chatHistory.push({ role: 'user', content: userPrompt });
             await saveCurrentProject(isFirstMessage ? userPrompt : null);
 
+            const hasExistingCode = Boolean(state.latestCode && state.latestCode.trim().length > 0);
+            const patchInstructions = hasExistingCode ? `
+
+SURGICAL LINE-EDIT MODE (EXISTING CODE LOADED):
+The user already has code in the editor. Instead of rewriting the entire file, output targeted SEARCH/REPLACE blocks for ONLY the lines that need to change using this exact format:
+<<<<<<< SEARCH
+exact existing lines from the current file
+=======
+new replacement lines
+>>>>>>> REPLACE
+Include 2-3 unchanged context lines inside SEARCH so each match is unique. Only output a full code block if the user explicitly asks to rewrite everything from scratch.` : '';
+
             try {
                 // 1. Engine1
-                setLoader(true, 'Engine1 writing code...', '1 of 3');
-                const e1System = state.engines.engine1.Prompt.trim() ||
-                    "You are Engine1. Write clean, complete, runnable code inside a single markdown code block without placeholders.";
+                setLoader(true, hasExistingCode ? 'Engine1 preparing line edits...' : 'Engine1 writing code...', '1 of 3');
+                const e1System = (state.engines.engine1.Prompt.trim() ||
+                    "You are Engine1. Write clean, complete, runnable code without placeholders.") + patchInstructions;
 
-                const e1Res = await callEngine(state.engines.engine1, [
+                const e1Messages = [
                     { role: 'system', content: e1System },
                     ...state.chatHistory
-                ]);
-                const e1Output = e1Res.content;
-
-                const e1Extracted = extractCode(e1Output);
-                if (e1Extracted) {
-                    setCodeOutput(e1Extracted.code, e1Extracted.lang, false);
+                ];
+                if (hasExistingCode) {
+                    e1Messages.push({
+                        role: 'user',
+                        content: `Current code in editor (${state.latestLanguage}):\n\`\`\`${state.latestLanguage}\n${state.latestCode}\n\`\`\`\n\nApply my latest request using SEARCH/REPLACE blocks.`
+                    });
                 }
 
-                // 2. DevEngine (with Extended Mode detection & multi-pass completion)
-                setLoader(true, 'DevEngine reviewing & fixing...', '2 of 3');
-                const devBaseSystem = state.engines.dev.Prompt.trim() ||
-                    "You are DevEngine, a senior code reviewer and debugger. Inspect Engine1's code against the user's request. Fix any syntax errors, logic bugs, missing edge cases, or broken UI.";
+                const e1Res = await callEngine(state.engines.engine1, e1Messages);
+                const e1Output = e1Res.content;
+
+                let workingCode = state.latestCode;
+                let workingLang = state.latestLanguage;
+
+                const e1Patches = hasExistingCode ? parseSearchReplaceBlocks(e1Output) : [];
+                if (e1Patches.length > 0) {
+                    const { updated, appliedCount } = applySearchReplaceBlocks(workingCode, e1Patches);
+                    if (appliedCount > 0) {
+                        workingCode = updated;
+                        setCodeOutput(workingCode, workingLang, false);
+                    }
+                } else {
+                    const e1Extracted = extractCode(e1Output);
+                    if (e1Extracted) {
+                        workingCode = e1Extracted.code;
+                        workingLang = e1Extracted.lang;
+                        setCodeOutput(workingCode, workingLang, false);
+                    }
+                }
+
+                // 2. DevEngine (with surgical patch verification & Extended Mode fallback)
+                setLoader(true, 'DevEngine reviewing & verifying...', '2 of 3');
+                const devBaseSystem = (state.engines.dev.Prompt.trim() ||
+                    "You are DevEngine, a senior code reviewer and debugger. Inspect Engine1's changes against the user's request and fix any syntax errors, logic bugs, or broken UI.") + patchInstructions;
 
                 const devSystem = `${devBaseSystem}
 
 EXTENDED MODE PROTOCOL:
-If Engine1's code is partly complete, truncated, has placeholders/breaks (e.g., "// ... existing code ...", incomplete functions, missing closing tags), or is a large/complex project, you MUST activate Extended Mode by including the exact tag [EXTENDED_MODE] at the very start of your response.
-Always output the complete, runnable code inside a single markdown code block with zero placeholders or truncation.`;
+If Engine1's code is partly complete, truncated, has placeholders/breaks, or failed to cleanly apply edits on a large file, activate Extended Mode by including [EXTENDED_MODE] at the start of your response.`;
 
-                const devReviewPrompt = `Original User Request:\n${userPrompt}\n\nEngine1 Output:\n${e1Output}\n\nInspect the code for bugs, breaks, or incomplete sections. Activate [EXTENDED_MODE] if the code is partly complete or large, fill in all gaps, verify against the original prompt, and output the complete working code block.`;
+                const devReviewPrompt = hasExistingCode
+                    ? `Original User Request:\n${userPrompt}\n\nBase Code Before Edit:\n\`\`\`${workingLang}\n${state.latestCode}\n\`\`\`\n\nEngine1 Proposed Edits:\n${e1Output}\n\nVerify Engine1's SEARCH/REPLACE edits. If Engine1's edits are clean and accurate, either confirm with [VERIFIED_OK] or output refined SEARCH/REPLACE blocks to fix any bugs or missed lines.`
+                    : `Original User Request:\n${userPrompt}\n\nEngine1 Output:\n${e1Output}\n\nInspect the code for bugs, breaks, or incomplete sections. Activate [EXTENDED_MODE] if the code is partly complete or large, fill in all gaps, verify against the original prompt, and output the complete working code block.`;
 
                 let devRes = await callEngine(state.engines.dev, [
                     { role: 'system', content: devSystem },
@@ -1022,9 +1133,30 @@ Always output the complete, runnable code inside a single markdown code block wi
                 ]);
                 let devOutput = devRes.content.replace(/\[EXTENDED_MODE\]\s*/gi, '').trim();
 
+                // Apply DevEngine SEARCH/REPLACE patches if returned
+                const devPatches = hasExistingCode ? parseSearchReplaceBlocks(devOutput) : [];
+                if (devPatches.length > 0) {
+                    const baseForDev = e1Patches.length > 0 ? state.latestCode : workingCode;
+                    const { updated, appliedCount } = applySearchReplaceBlocks(baseForDev, devPatches);
+                    if (appliedCount > 0) {
+                        workingCode = updated;
+                        setCodeOutput(workingCode, workingLang, true);
+                    }
+                } else {
+                    const devFull = extractCode(devOutput);
+                    if (devFull) {
+                        workingCode = devFull.code;
+                        workingLang = devFull.lang;
+                        setCodeOutput(workingCode, workingLang, true);
+                    } else if (e1Patches.length > 0) {
+                        setCodeOutput(workingCode, workingLang, true);
+                    }
+                }
+
+                const e1Extracted = extractCode(e1Output);
                 let currentExtracted = extractCode(devOutput) || e1Extracted;
-                const e1WasIncomplete = e1Extracted ? isCodeIncomplete(e1Extracted.code, e1Extracted.lang, e1Res.finishReason) : false;
-                const devWasIncomplete = currentExtracted ? isCodeIncomplete(currentExtracted.code, currentExtracted.lang, devRes.finishReason) : false;
+                const e1WasIncomplete = !hasExistingCode && e1Extracted ? isCodeIncomplete(e1Extracted.code, e1Extracted.lang, e1Res.finishReason) : false;
+                const devWasIncomplete = !hasExistingCode && currentExtracted ? isCodeIncomplete(currentExtracted.code, currentExtracted.lang, devRes.finishReason) : false;
                 const triggeredExtended = /\[EXTENDED_MODE\]/i.test(devRes.content) || e1WasIncomplete || devWasIncomplete;
 
                 if (triggeredExtended) {
@@ -1094,24 +1226,25 @@ Re-run a full check on this completed code:
                     }
 
                     setCodeOutput(stitchedCode, stitchedLang, true);
+                    workingCode = stitchedCode;
+                    workingLang = stitchedLang;
                     const cleanSummary = verifyRes.content.replace(/\[VERIFIED_OK\]\s*/gi, '').replace(/```[\s\S]*?```/g, '').trim();
                     devOutput = `${cleanSummary || 'Extended Mode completed and verified the full codebase.'}\n\n\`\`\`${stitchedLang}\n${stitchedCode}\n\`\`\``;
                 }
 
-                const finalResponse = devOutput || e1Output;
-                state.chatHistory.push({ role: 'assistant', content: finalResponse });
-                appendMessage('assistant', finalResponse);
+                const cleanFinalChat = (devOutput || e1Output).replace(/\[VERIFIED_OK\]\s*/gi, '').trim();
+                state.chatHistory.push({ role: 'assistant', content: cleanFinalChat });
+                appendMessage('assistant', cleanFinalChat);
 
-                const devExtracted = extractCode(finalResponse);
-                if (devExtracted) {
-                    setCodeOutput(devExtracted.code, devExtracted.lang, true);
+                if (workingCode) {
+                    setCodeOutput(workingCode, workingLang, true);
                 }
 
                 await saveCurrentProject();
 
                 // 3. QualityAssuranceEngine
                 setLoader(true, 'QA refining engine prompts...', '3 of 3');
-                await runQualityAssurance(userPrompt, e1Output, finalResponse, e1System, devBaseSystem);
+                await runQualityAssurance(userPrompt, e1Output, cleanFinalChat, e1System, devBaseSystem);
 
             } catch (err) {
                 appendMessage('error', err.message);
@@ -1252,21 +1385,6 @@ ${devOutput}`;
             els.cmFloatingWindow.classList.remove('flex');
         });
 
-        els.cmFloatingForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const val = els.cmFloatingInput.value;
-            if (!val.trim() || state.isProcessing) return;
-            els.cmFloatingInput.value = '';
-            runPipeline(val);
-        });
-
-        els.cmFloatingInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                els.cmFloatingForm.dispatchEvent(new Event('submit'));
-            }
-        });
-
         document.querySelectorAll('.ws-tab-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 const target = btn.dataset.wsTab;
@@ -1317,6 +1435,53 @@ ${devOutput}`;
             document.execCommand('copy');
             document.body.removeChild(ta);
             showToast('Copied to clipboard');
+        });
+
+        // Upload & Paste Code Handlers
+        els.uploadCodeBtn.addEventListener('click', () => els.uploadFileInput.click());
+
+        els.uploadFileInput.addEventListener('change', (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (ev) => {
+                const content = String(ev.target?.result || '');
+                const lang = detectLanguageFromFilename(file.name);
+                if (!state.currentProjectId && state.projectTitle === 'Untitled Project') {
+                    state.projectTitle = file.name;
+                    els.projectTitleInput.value = file.name;
+                }
+                setCodeOutput(content, lang, false);
+                await saveCurrentProject();
+                showToast(`Loaded ${file.name}`);
+                els.uploadFileInput.value = '';
+            };
+            reader.readAsText(file);
+        });
+
+        els.pasteCodeBtn.addEventListener('click', () => {
+            els.pasteCodeTextarea.value = state.latestCode || '';
+            els.pasteCodeModal.classList.remove('hidden');
+            els.pasteCodeModal.classList.add('flex');
+            els.pasteCodeTextarea.focus();
+        });
+
+        els.cancelPasteBtn.addEventListener('click', () => {
+            els.pasteCodeModal.classList.add('hidden');
+            els.pasteCodeModal.classList.remove('flex');
+        });
+
+        els.applyPasteBtn.addEventListener('click', async () => {
+            const pasted = els.pasteCodeTextarea.value;
+            if (!pasted.trim()) {
+                els.cancelPasteBtn.click();
+                return;
+            }
+            const detectedLang = pasted.trim().startsWith('<') ? 'html' : (state.latestLanguage || 'javascript');
+            setCodeOutput(pasted, detectedLang, false);
+            els.cancelPasteBtn.click();
+            await saveCurrentProject();
+            showToast('Code loaded into editor');
         });
 
         els.downloadCodeBtn.addEventListener('click', () => {
