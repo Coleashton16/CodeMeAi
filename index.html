@@ -355,6 +355,40 @@
             </div>
 
             <div class="flex-1 overflow-y-auto p-4 space-y-5">
+                <!-- Account Info & Deletion -->
+                <div class="space-y-3 pb-4 border-b border-line">
+                    <div class="flex items-center justify-between">
+                        <div class="min-w-0 pr-2">
+                            <div class="text-xs font-medium text-ink">Account</div>
+                            <div id="settings-user-email" class="text-xs text-muted truncate mt-0.5">—</div>
+                            <div id="settings-user-uid" class="text-[10px] font-mono text-muted/70 truncate mt-0.5"></div>
+                        </div>
+                        <button type="button" id="trigger-delete-account-btn"
+                            class="px-3 py-1.5 rounded-lg border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-xs font-medium text-red-500 transition-colors shrink-0 cursor-pointer">
+                            Delete Account
+                        </button>
+                    </div>
+
+                    <!-- Inline Confirmation Box (No browser confirm()) -->
+                    <div id="delete-account-confirm-box" class="hidden p-3 rounded-xl bg-red-500/10 border border-red-500/25 space-y-2.5">
+                        <p class="text-[11px] text-red-500 leading-relaxed">
+                            This will permanently delete all your projects, settings, and login credentials. Enter your password to confirm:
+                        </p>
+                        <input type="password" id="delete-account-password" placeholder="Current password"
+                            class="w-full px-3 py-1.5 bg-canvas border border-line rounded-lg text-xs text-ink placeholder-muted/60 focus:outline-none focus:border-red-500/50">
+                        <div class="flex items-center justify-end gap-2">
+                            <button type="button" id="cancel-delete-account-btn"
+                                class="px-2.5 py-1 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink cursor-pointer">
+                                Cancel
+                            </button>
+                            <button type="button" id="confirm-delete-account-btn"
+                                class="px-3 py-1 rounded-lg bg-red-500 hover:bg-red-600 text-white text-xs font-medium transition-colors cursor-pointer">
+                                Permanently Delete
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Appearance Toggle -->
                 <div class="flex items-center justify-between pb-4 border-b border-line">
                     <div>
@@ -423,8 +457,8 @@
     <!-- ==================== SCRIPT ==================== -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, collection, onSnapshot, updateDoc, setDoc, addDoc, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, deleteUser, EmailAuthProvider, reauthenticateWithCredential } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, collection, onSnapshot, updateDoc, setDoc, addDoc, deleteDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyA0xWaluD8Th-mtPhV8wTDc8U_DM8Cz1Gw",
@@ -527,6 +561,13 @@
             inspectorDrawer: document.getElementById('inspector-drawer'),
             toggleInspectorBtn: document.getElementById('toggle-inspector-btn'),
             closeInspectorBtn: document.getElementById('close-inspector-btn'),
+            settingsUserEmail: document.getElementById('settings-user-email'),
+            settingsUserUid: document.getElementById('settings-user-uid'),
+            triggerDeleteAccountBtn: document.getElementById('trigger-delete-account-btn'),
+            deleteAccountConfirmBox: document.getElementById('delete-account-confirm-box'),
+            deleteAccountPassword: document.getElementById('delete-account-password'),
+            cancelDeleteAccountBtn: document.getElementById('cancel-delete-account-btn'),
+            confirmDeleteAccountBtn: document.getElementById('confirm-delete-account-btn'),
             themeLightBtn: document.getElementById('theme-light-btn'),
             themeDarkBtn: document.getElementById('theme-dark-btn'),
             inspE1Slug: document.getElementById('insp-e1-slug'),
@@ -677,12 +718,71 @@
 
             if (user) {
                 els.authOverlay.classList.add('opacity-0', 'pointer-events-none');
+                els.settingsUserEmail.textContent = user.email || 'Signed in user';
+                els.settingsUserUid.textContent = `ID: ${user.uid}`;
                 subscribeToEngines();
                 subscribeToProjects();
                 subscribeToPreferences();
             } else {
                 els.authOverlay.classList.remove('opacity-0', 'pointer-events-none');
+                els.settingsUserEmail.textContent = '—';
+                els.settingsUserUid.textContent = '';
+                els.deleteAccountConfirmBox.classList.add('hidden');
+                els.deleteAccountPassword.value = '';
                 resetWorkspace();
+            }
+        });
+
+        // ==================== ACCOUNT DELETION ====================
+        els.triggerDeleteAccountBtn.addEventListener('click', () => {
+            els.deleteAccountConfirmBox.classList.remove('hidden');
+            els.deleteAccountPassword.value = '';
+            els.deleteAccountPassword.focus();
+        });
+
+        els.cancelDeleteAccountBtn.addEventListener('click', () => {
+            els.deleteAccountConfirmBox.classList.add('hidden');
+            els.deleteAccountPassword.value = '';
+        });
+
+        els.confirmDeleteAccountBtn.addEventListener('click', async () => {
+            const user = auth.currentUser;
+            if (!user) return;
+
+            const password = els.deleteAccountPassword.value;
+            if (!password) {
+                showToast('Please enter your password to confirm', true);
+                return;
+            }
+
+            els.confirmDeleteAccountBtn.disabled = true;
+            els.confirmDeleteAccountBtn.textContent = 'Deleting...';
+
+            try {
+                // 1. Re-authenticate so Firebase allows sensitive account deletion
+                const credential = EmailAuthProvider.credential(user.email, password);
+                await reauthenticateWithCredential(user, credential);
+
+                // 2. Delete all user projects and settings documents from Firestore
+                const uid = user.uid;
+                const projectsSnap = await getDocs(collection(db, 'artifacts', appId, 'users', uid, 'projects'));
+                const deleteOps = [];
+                projectsSnap.forEach((docSnap) => {
+                    deleteOps.push(deleteDoc(doc(db, 'artifacts', appId, 'users', uid, 'projects', docSnap.id)));
+                });
+                deleteOps.push(deleteDoc(doc(db, 'artifacts', appId, 'users', uid, 'settings', 'preferences')).catch(() => {}));
+                await Promise.all(deleteOps);
+
+                // 3. Delete the Firebase Auth user record
+                await deleteUser(user);
+
+                els.inspectorDrawer.classList.add('translate-x-[110%]');
+                showToast('Account and all stored data permanently deleted');
+            } catch (err) {
+                showToast(err.message.replace('Firebase: ', ''), true);
+            } finally {
+                els.confirmDeleteAccountBtn.disabled = false;
+                els.confirmDeleteAccountBtn.textContent = 'Permanently Delete';
             }
         });
 
