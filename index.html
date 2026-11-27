@@ -875,7 +875,7 @@
         els.saveQaPromptBtn.addEventListener('click', () => savePrompt('QualityAssuranceEngine', els.inspQaPrompt));
 
         // ==================== AI PIPELINE ====================
-        async function callEngine({ api, Slug }, messages) {
+        async function callEngine({ api, Slug }, messages, maxTokens = 16384) {
             if (!api || !Slug) throw new Error("Missing API key or model slug.");
             const isOpenRouter = api.startsWith('sk-or-');
             const endpoint = isOpenRouter ? 'https://openrouter.ai/api/v1/chat/completions' : 'https://api.openai.com/v1/chat/completions';
@@ -892,7 +892,12 @@
             const res = await fetch(endpoint, {
                 method: 'POST',
                 headers,
-                body: JSON.stringify({ model: Slug.trim(), messages, temperature: 0.25 })
+                body: JSON.stringify({
+                    model: Slug.trim(),
+                    messages,
+                    temperature: 0.25,
+                    max_tokens: maxTokens
+                })
             });
 
             if (!res.ok) {
@@ -901,18 +906,42 @@
             }
 
             const data = await res.json();
-            return data.choices?.[0]?.message?.content || '';
+            const choice = data.choices?.[0];
+            return {
+                content: choice?.message?.content || '',
+                finishReason: choice?.finish_reason || 'stop'
+            };
         }
 
         function extractCode(text) {
-            const regex = /```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g;
+            const completeRegex = /```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g;
             let match, best = null;
-            while ((match = regex.exec(text)) !== null) {
+            while ((match = completeRegex.exec(text)) !== null) {
                 const lang = (match[1] || 'html').toLowerCase();
                 const code = match[2].trim();
-                if (!best || code.length > best.code.length) best = { lang, code };
+                if (!best || code.length > best.code.length) best = { lang, code, isTruncated: false };
             }
-            return best;
+            if (best) return best;
+
+            const unclosedMatch = text.match(/```([a-zA-Z0-9_-]*)\n([\s\S]+)$/);
+            if (unclosedMatch) {
+                return {
+                    lang: (unclosedMatch[1] || 'html').toLowerCase(),
+                    code: unclosedMatch[2].trim(),
+                    isTruncated: true
+                };
+            }
+            return null;
+        }
+
+        function isCodeIncomplete(code, lang = 'html', finishReason = 'stop') {
+            if (!code || finishReason === 'length') return true;
+            const trimmed = code.trim();
+            if (/(\/\/|\/\*|<!--|#)\s*\.\.\.\s*(existing|rest|remaining|more)/i.test(trimmed)) return true;
+            if ((lang === 'html' || trimmed.startsWith('<!DOCTYPE') || trimmed.startsWith('<html')) && !/<\/html>\s*$/i.test(trimmed)) {
+                return true;
+            }
+            return false;
         }
 
         function setCodeOutput(code, lang = 'html', isDevReviewed = false) {
@@ -963,17 +992,18 @@
                 const e1System = state.engines.engine1.Prompt.trim() ||
                     "You are Engine1. Write clean, complete, runnable code inside a single markdown code block without placeholders.";
 
-                const e1Output = await callEngine(state.engines.engine1, [
+                const e1Res = await callEngine(state.engines.engine1, [
                     { role: 'system', content: e1System },
                     ...state.chatHistory
                 ]);
+                const e1Output = e1Res.content;
 
                 const e1Extracted = extractCode(e1Output);
                 if (e1Extracted) {
                     setCodeOutput(e1Extracted.code, e1Extracted.lang, false);
                 }
 
-                // 2. DevEngine (with Extended Mode detection)
+                // 2. DevEngine (with Extended Mode detection & multi-pass completion)
                 setLoader(true, 'DevEngine reviewing & fixing...', '2 of 3');
                 const devBaseSystem = state.engines.dev.Prompt.trim() ||
                     "You are DevEngine, a senior code reviewer and debugger. Inspect Engine1's code against the user's request. Fix any syntax errors, logic bugs, missing edge cases, or broken UI.";
@@ -981,21 +1011,21 @@
                 const devSystem = `${devBaseSystem}
 
 EXTENDED MODE PROTOCOL:
-If the project is large, complex, truncated, has placeholders/breaks (e.g., "// ... existing code ...", incomplete functions, missing closing tags), or is designed to scale to large codebases (55k+ lines), you MUST activate Extended Mode by including the exact tag [EXTENDED_MODE] at the very start of your response.
-When Extended Mode is activated:
-1. Scan thoroughly for any code breaks, missing logic, truncated sections, or unfulfilled requirements from the original user prompt.
-2. Fill in every single missing section completely—zero placeholders, zero ellipses, zero shortcuts.
-3. Verify 100% alignment with the original user prompt and provide the complete, uninterrupted code inside a single markdown code block.`;
+If Engine1's code is partly complete, truncated, has placeholders/breaks (e.g., "// ... existing code ...", incomplete functions, missing closing tags), or is a large/complex project, you MUST activate Extended Mode by including the exact tag [EXTENDED_MODE] at the very start of your response.
+Always output the complete, runnable code inside a single markdown code block with zero placeholders or truncation.`;
 
-                const devReviewPrompt = `Original User Request:\n${userPrompt}\n\nEngine1 Output:\n${e1Output}\n\nInspect the code for bugs, breaks, or missing logic. Activate [EXTENDED_MODE] if needed for large/complex projects, fill in all gaps, verify against the original prompt, and output the complete working code block.`;
+                const devReviewPrompt = `Original User Request:\n${userPrompt}\n\nEngine1 Output:\n${e1Output}\n\nInspect the code for bugs, breaks, or incomplete sections. Activate [EXTENDED_MODE] if the code is partly complete or large, fill in all gaps, verify against the original prompt, and output the complete working code block.`;
 
-                let devOutput = await callEngine(state.engines.dev, [
+                let devRes = await callEngine(state.engines.dev, [
                     { role: 'system', content: devSystem },
                     { role: 'user', content: devReviewPrompt }
                 ]);
+                let devOutput = devRes.content.replace(/\[EXTENDED_MODE\]\s*/gi, '').trim();
 
-                const triggeredExtended = /\[EXTENDED_MODE\]/i.test(devOutput);
-                devOutput = devOutput.replace(/\[EXTENDED_MODE\]\s*/gi, '').trim();
+                let currentExtracted = extractCode(devOutput) || e1Extracted;
+                const e1WasIncomplete = e1Extracted ? isCodeIncomplete(e1Extracted.code, e1Extracted.lang, e1Res.finishReason) : false;
+                const devWasIncomplete = currentExtracted ? isCodeIncomplete(currentExtracted.code, currentExtracted.lang, devRes.finishReason) : false;
+                const triggeredExtended = /\[EXTENDED_MODE\]/i.test(devRes.content) || e1WasIncomplete || devWasIncomplete;
 
                 if (triggeredExtended) {
                     if (!state.extendedModeActive) {
@@ -1003,27 +1033,69 @@ When Extended Mode is activated:
                         showToast('Extended Mode turned on');
                     }
 
-                    // Run deep break-check & fill-in pass
-                    setLoader(true, 'Extended Mode filling & verifying...', '2 of 3');
-                    const extendedPassPrompt = `EXTENDED MODE DEEP VERIFICATION:
+                    // Stitch/Continue Loop: if the code block was cut off or left incomplete, continue from the exact tail
+                    let stitchedCode = currentExtracted ? currentExtracted.code : '';
+                    let stitchedLang = currentExtracted ? currentExtracted.lang : 'html';
+                    let attempts = 0;
+
+                    while (attempts < 4 && isCodeIncomplete(stitchedCode, stitchedLang, attempts === 0 ? devRes.finishReason : 'stop')) {
+                        attempts++;
+                        setLoader(true, `Extended Mode completing code (pass ${attempts})...`, '2 of 3');
+
+                        const tailContext = stitchedCode.slice(-3000);
+                        const continuePrompt = `EXTENDED MODE CONTINUATION:
+The code below for "${userPrompt}" was cut off or left incomplete.
+Continue writing the EXACT remaining code starting immediately after the last character shown below.
+Do NOT repeat earlier code. Do NOT summarize or use placeholders. Close all tags/blocks properly and end with \`\`\`.
+
+Last part of current code:
+\`\`\`${stitchedLang}
+${tailContext}`;
+
+                        const contRes = await callEngine(state.engines.dev, [
+                            { role: 'system', content: devBaseSystem },
+                            { role: 'user', content: continuePrompt }
+                        ]);
+
+                        const contChunk = contRes.content
+                            .replace(/^```[a-zA-Z0-9_-]*\n?/, '')
+                            .replace(/```\s*$/, '');
+
+                        if (!contChunk.trim()) break;
+                        stitchedCode = stitchedCode + '\n' + contChunk;
+                        setCodeOutput(stitchedCode, stitchedLang, true);
+                    }
+
+                    // Final DevEngine Re-Run Verification Pass
+                    setLoader(true, 'DevEngine verifying completed build...', '2 of 3');
+                    const verifyPrompt = `EXTENDED MODE FINAL VERIFICATION:
 Original User Request:
 ${userPrompt}
 
-Current Draft Code:
-${devOutput}
+Completed Code (${stitchedLang}):
+\`\`\`${stitchedLang}
+${stitchedCode}
+\`\`\`
 
-Perform a deep structural audit:
-- Locate any truncated lines, breaks, stubs, or incomplete functions and write them out completely.
-- Ensure every single feature requested in the original prompt is fully implemented and wired together.
-- Output the complete, unbroken final code inside a single markdown code block.`;
+Re-run a full check on this completed code:
+1. Ensure there are zero breaks, syntax errors, duplicate seams, or missing closing tags.
+2. Verify every requirement from the original prompt is fulfilled.
+3. If everything is complete and valid, respond with [VERIFIED_OK] followed by a short 1-sentence confirmation. Only output a new full code block if a critical fix is needed.`;
 
-                    const extendedOutput = await callEngine(state.engines.dev, [
+                    const verifyRes = await callEngine(state.engines.dev, [
                         { role: 'system', content: devBaseSystem },
-                        { role: 'user', content: extendedPassPrompt }
+                        { role: 'user', content: verifyPrompt }
                     ]);
-                    if (extendedOutput) {
-                        devOutput = extendedOutput.replace(/\[EXTENDED_MODE\]\s*/gi, '').trim();
+
+                    const verifiedExtracted = extractCode(verifyRes.content);
+                    if (verifiedExtracted && verifiedExtracted.code.length >= stitchedCode.length * 0.85 && !isCodeIncomplete(verifiedExtracted.code, verifiedExtracted.lang, verifyRes.finishReason)) {
+                        stitchedCode = verifiedExtracted.code;
+                        stitchedLang = verifiedExtracted.lang;
                     }
+
+                    setCodeOutput(stitchedCode, stitchedLang, true);
+                    const cleanSummary = verifyRes.content.replace(/\[VERIFIED_OK\]\s*/gi, '').replace(/```[\s\S]*?```/g, '').trim();
+                    devOutput = `${cleanSummary || 'Extended Mode completed and verified the full codebase.'}\n\n\`\`\`${stitchedLang}\n${stitchedCode}\n\`\`\``;
                 }
 
                 const finalResponse = devOutput || e1Output;
@@ -1080,12 +1152,12 @@ DevEngine Final Output:
 ${devOutput}`;
 
             try {
-                const raw = await callEngine(state.engines.qa, [
+                const qaRes = await callEngine(state.engines.qa, [
                     { role: 'system', content: qaSystem },
                     { role: 'user', content: qaPayload }
                 ]);
 
-                const cleanJson = raw.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+                const cleanJson = qaRes.content.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
                 const report = JSON.parse(cleanJson);
 
                 const updates = [];
@@ -1109,13 +1181,13 @@ ${devOutput}`;
             const div = document.createElement('div');
             if (role === 'user') {
                 div.className = 'flex justify-end';
-                div.innerHTML = `<div class="max-w-[85%] bg-white text-zinc-950 px-3.5 py-2.5 rounded-2xl rounded-tr-sm text-sm leading-relaxed">${escapeHtml(content).replace(/\n/g, '<br>')}</div>`;
+                div.innerHTML = `<div class="max-w-[85%] bg-accent text-accentText px-3.5 py-2.5 rounded-2xl rounded-tr-sm text-sm leading-relaxed">${escapeHtml(content).replace(/\n/g, '<br>')}</div>`;
             } else if (role === 'assistant') {
-                div.className = 'bg-elevated/70 border border-line px-4 py-3 rounded-2xl rounded-tl-sm text-sm text-zinc-200 prose prose-invert max-w-none overflow-hidden';
+                div.className = 'bg-elevated/70 border border-line px-4 py-3 rounded-2xl rounded-tl-sm text-sm text-ink prose dark:prose-invert max-w-none overflow-hidden';
                 div.innerHTML = marked.parse(content);
                 div.querySelectorAll('pre code').forEach(b => hljs.highlightElement(b));
             } else {
-                div.className = 'p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-xs';
+                div.className = 'p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs';
                 div.textContent = content;
             }
             els.chatMessages.appendChild(div);
@@ -1127,19 +1199,19 @@ ${devOutput}`;
             const item = document.createElement('div');
             item.className = 'p-4 rounded-2xl bg-elevated/50 border border-line space-y-3 text-xs';
             item.innerHTML = `
-                <div class="flex items-center justify-between text-zinc-400">
-                    <span class="font-medium text-white">Prompt Update #${state.qaCycles}</span>
+                <div class="flex items-center justify-between text-muted">
+                    <span class="font-medium text-ink">Prompt Update #${state.qaCycles}</span>
                     <span>${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                 </div>
-                <p class="text-zinc-300 leading-relaxed">${escapeHtml(report.summary)}</p>
+                <p class="text-ink leading-relaxed">${escapeHtml(report.summary)}</p>
                 <div class="space-y-2.5 pt-2 border-t border-line">
                     <div>
-                        <div class="text-[11px] text-zinc-500 mb-1">Engine1</div>
-                        <pre class="p-3 rounded-xl bg-canvas border border-line font-mono text-[11px] text-zinc-300 whitespace-pre-wrap">${escapeHtml(report.updatedEngine1Prompt)}</pre>
+                        <div class="text-[11px] text-muted mb-1">Engine1</div>
+                        <pre class="p-3 rounded-xl bg-canvas border border-line font-mono text-[11px] text-ink whitespace-pre-wrap">${escapeHtml(report.updatedEngine1Prompt)}</pre>
                     </div>
                     <div>
-                        <div class="text-[11px] text-zinc-500 mb-1">DevEngine</div>
-                        <pre class="p-3 rounded-xl bg-canvas border border-line font-mono text-[11px] text-zinc-300 whitespace-pre-wrap">${escapeHtml(report.updatedDevEnginePrompt)}</pre>
+                        <div class="text-[11px] text-muted mb-1">DevEngine</div>
+                        <pre class="p-3 rounded-xl bg-canvas border border-line font-mono text-[11px] text-ink whitespace-pre-wrap">${escapeHtml(report.updatedDevEnginePrompt)}</pre>
                     </div>
                 </div>
             `;
@@ -1147,20 +1219,25 @@ ${devOutput}`;
         }
 
         // ==================== EVENTS ====================
-        els.chatForm.addEventListener('submit', (e) => {
-            e.preventDefault();
-            const val = els.chatInput.value;
-            if (!val.trim() || state.isProcessing) return;
-            els.chatInput.value = '';
-            runPipeline(val);
-        });
-
-        els.chatInput.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+        function bindChatSubmit(formEl, inputEl) {
+            formEl.addEventListener('submit', (e) => {
                 e.preventDefault();
-                els.chatForm.dispatchEvent(new Event('submit'));
-            }
-        });
+                const val = inputEl.value;
+                if (!val.trim() || state.isProcessing) return;
+                inputEl.value = '';
+                runPipeline(val);
+            });
+
+            inputEl.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    formEl.dispatchEvent(new Event('submit'));
+                }
+            });
+        }
+
+        bindChatSubmit(els.chatForm, els.chatInput);
+        bindChatSubmit(els.cmFloatingForm, els.cmFloatingInput);
 
         // Floating CM Preview Chat Controls
         els.cmFloatingToggle.addEventListener('click', () => {
