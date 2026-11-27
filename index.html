@@ -4,10 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CodeMe</title>
+
+    <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+    <!-- Syntax Highlighting, Markdown & Icons -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark-dimmed.min.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
@@ -34,8 +40,9 @@
                     }
                 }
             }
-        }
+        };
     </script>
+
     <style>
         :root {
             --bg-canvas: #f5f6f8;
@@ -79,7 +86,7 @@
             100% { transform: translateX(220%); }
         }
         .loader-track {
-            animation: pulseSlide 1.5s ease-in-out infinite;
+            animation: pulseSlide 1.4s ease-in-out infinite;
         }
     </style>
 </head>
@@ -90,26 +97,26 @@
         <div class="w-full max-w-sm bg-card border border-line rounded-2xl p-7 shadow-xl space-y-6">
             <div>
                 <h1 class="text-xl font-semibold tracking-tight text-ink">CodeMe</h1>
-                <p class="text-xs text-muted mt-1">Sign in to access your projects and workspace.</p>
+                <p class="text-xs text-muted mt-1">Sign in to access your workspace and projects.</p>
             </div>
 
             <form id="auth-form" class="space-y-4">
                 <div id="auth-error" class="hidden p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs"></div>
-                
+
                 <div>
-                    <label class="block text-xs font-medium text-muted mb-1.5">Email</label>
-                    <input type="email" id="auth-email" required placeholder="name@example.com"
+                    <label for="auth-email" class="block text-xs font-medium text-muted mb-1.5">Email</label>
+                    <input type="email" id="auth-email" required autocomplete="email" placeholder="name@example.com"
                         class="w-full px-3.5 py-2.5 bg-canvas border border-line rounded-xl text-sm text-ink placeholder-muted/50 focus:outline-none focus:border-ink/40 transition-colors">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-medium text-muted mb-1.5">Password</label>
-                    <input type="password" id="auth-password" required minlength="6" placeholder="••••••••"
+                    <label for="auth-password" class="block text-xs font-medium text-muted mb-1.5">Password</label>
+                    <input type="password" id="auth-password" required minlength="6" autocomplete="current-password" placeholder="••••••••"
                         class="w-full px-3.5 py-2.5 bg-canvas border border-line rounded-xl text-sm text-ink placeholder-muted/50 focus:outline-none focus:border-ink/40 transition-colors">
                 </div>
 
                 <button type="submit" id="auth-submit-btn"
-                    class="w-full py-2.5 px-4 bg-accent hover:opacity-90 text-accentText font-medium text-sm rounded-xl transition-opacity cursor-pointer">
+                    class="w-full py-2.5 px-4 bg-accent hover:opacity-90 disabled:opacity-50 text-accentText font-medium text-sm rounded-xl transition-opacity cursor-pointer">
                     <span id="auth-btn-text">Sign In</span>
                 </button>
             </form>
@@ -123,41 +130,42 @@
         </div>
     </div>
 
-    <!-- ==================== TOAST ==================== -->
-    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
+    <!-- ==================== TOASTS ==================== -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
 
     <!-- ==================== TOP BAR ==================== -->
-    <header class="h-14 px-4 flex items-center justify-between shrink-0">
-        <div class="flex items-center gap-3">
-            <button id="toggle-projects-btn" class="p-2 rounded-xl bg-card hover:bg-elevated border border-line text-ink transition-colors cursor-pointer" title="Past Projects">
+    <header class="h-14 px-4 flex items-center justify-between shrink-0 gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+            <button type="button" id="toggle-projects-btn" class="p-2 rounded-xl bg-card hover:bg-elevated border border-line text-ink transition-colors shrink-0 cursor-pointer" title="Past Projects">
                 <i data-lucide="folder" class="w-4 h-4"></i>
             </button>
 
-            <div class="flex items-center gap-2.5">
-                <span class="font-semibold text-sm text-ink tracking-tight">CodeMe</span>
-                <span class="text-muted/50">/</span>
-                <input id="project-title-input" type="text" value="Untitled Project"
-                    class="bg-transparent text-sm text-muted hover:text-ink focus:text-ink focus:outline-none border-b border-transparent focus:border-ink/40 px-1 py-0.5 max-w-[160px] sm:max-w-[260px] truncate transition-colors">
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="font-semibold text-sm text-ink tracking-tight shrink-0">CodeMe</span>
+                <span class="text-muted/50 shrink-0">/</span>
+                <input id="project-title-input" type="text" value="Untitled Project" aria-label="Project Name"
+                    class="bg-transparent text-sm text-muted hover:text-ink focus:text-ink focus:outline-none border-b border-transparent focus:border-ink/40 px-1 py-0.5 w-32 sm:w-56 truncate transition-colors">
+                <span id="sync-status-badge" class="hidden sm:inline-block text-[11px] text-muted/70 shrink-0"></span>
             </div>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 shrink-0">
             <!-- Extended Mode E Indicator -->
             <div id="extended-mode-badge" title="Extended Mode: Idle"
                 class="w-7 h-7 rounded-xl border border-line bg-card text-muted/60 flex items-center justify-center text-xs font-semibold select-none transition-all duration-300">
                 E
             </div>
 
-            <button id="new-project-btn" class="px-3 py-1.5 rounded-xl bg-card hover:bg-elevated border border-line text-xs font-medium text-ink flex items-center gap-1.5 transition-colors cursor-pointer">
+            <button type="button" id="new-project-btn" class="px-3 py-1.5 rounded-xl bg-card hover:bg-elevated border border-line text-xs font-medium text-ink flex items-center gap-1.5 transition-colors cursor-pointer">
                 <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                 <span class="hidden sm:inline">New</span>
             </button>
 
-            <button id="toggle-inspector-btn" class="p-2 rounded-xl bg-card hover:bg-elevated border border-line text-ink transition-colors cursor-pointer" title="Settings & Prompts">
+            <button type="button" id="toggle-inspector-btn" class="p-2 rounded-xl bg-card hover:bg-elevated border border-line text-ink transition-colors cursor-pointer" title="Settings & Prompts">
                 <i data-lucide="settings" class="w-4 h-4"></i>
             </button>
 
-            <button id="logout-btn" title="Sign Out" class="p-2 rounded-xl bg-card hover:bg-elevated border border-line text-muted hover:text-ink transition-colors cursor-pointer">
+            <button type="button" id="logout-btn" title="Sign Out" class="p-2 rounded-xl bg-card hover:bg-elevated border border-line text-muted hover:text-ink transition-colors cursor-pointer">
                 <i data-lucide="log-out" class="w-4 h-4"></i>
             </button>
         </div>
@@ -165,10 +173,10 @@
 
     <!-- ==================== MOBILE NAV ==================== -->
     <div class="flex lg:hidden px-3 pb-2 gap-2 shrink-0">
-        <button data-mobile-tab="chat" class="mobile-tab-btn flex-1 py-1.5 text-xs font-medium rounded-xl bg-elevated text-ink border border-line">
+        <button type="button" data-mobile-tab="chat" class="mobile-tab-btn flex-1 py-1.5 text-xs font-medium rounded-xl bg-elevated text-ink border border-line cursor-pointer">
             Chat
         </button>
-        <button data-mobile-tab="workspace" class="mobile-tab-btn flex-1 py-1.5 text-xs font-medium rounded-xl bg-card text-muted border border-line">
+        <button type="button" data-mobile-tab="workspace" class="mobile-tab-btn flex-1 py-1.5 text-xs font-medium rounded-xl bg-card text-muted border border-line cursor-pointer">
             Workspace
         </button>
     </div>
@@ -176,15 +184,15 @@
     <!-- ==================== MODULAR WORKSPACE ==================== -->
     <main class="flex-1 flex gap-3 px-3 pb-3 overflow-hidden relative">
 
-        <!-- SLIDE-OUT DRAWER: PAST PROJECTS (HIDDEN BY DEFAULT) -->
-        <div id="projects-backdrop" class="hidden fixed inset-0 z-30 bg-black/30 backdrop-blur-[1px] transition-opacity"></div>
+        <!-- SLIDE-OUT DRAWER: PAST PROJECTS -->
+        <div id="projects-backdrop" class="hidden fixed inset-0 z-30 bg-black/30 backdrop-blur-[1px]"></div>
         <aside id="projects-drawer" class="fixed inset-y-3 left-3 z-40 w-72 bg-card border border-line rounded-2xl shadow-2xl transform -translate-x-[115%] transition-transform duration-200 flex flex-col overflow-hidden">
             <div class="h-12 px-4 border-b border-line flex items-center justify-between shrink-0">
                 <div class="flex items-center gap-2">
                     <span class="text-sm font-medium text-ink">Projects</span>
                     <span id="project-count" class="text-[11px] px-2 py-0.5 rounded-full bg-elevated text-muted">0</span>
                 </div>
-                <button id="close-projects-btn" class="p-1.5 rounded-lg hover:bg-elevated text-muted hover:text-ink cursor-pointer">
+                <button type="button" id="close-projects-btn" class="p-1.5 rounded-lg hover:bg-elevated text-muted hover:text-ink cursor-pointer">
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
@@ -201,11 +209,10 @@
                 <div class="flex items-center gap-1.5">
                     <span id="dot-e1" title="Engine1" class="w-1.5 h-1.5 rounded-full bg-muted/40"></span>
                     <span id="dot-dev" title="DevEngine" class="w-1.5 h-1.5 rounded-full bg-muted/40"></span>
-                    <span id="dot-qa" title="QA Engine" class="w-1.5 h-1.5 rounded-full bg-muted/40"></span>
+                    <span id="dot-qa" title="QualityAssuranceEngine" class="w-1.5 h-1.5 rounded-full bg-muted/40"></span>
                 </div>
             </div>
 
-            <!-- Messages -->
             <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4">
                 <div class="text-xs text-muted text-center py-10">
                     What would you like to build today?
@@ -218,15 +225,15 @@
                     <div class="w-1/2 h-full bg-ink loader-track"></div>
                 </div>
                 <div class="px-4 py-2.5 flex items-center justify-between text-xs">
-                    <span id="loader-step-text" class="text-ink">Writing code...</span>
+                    <span id="loader-step-text" class="text-ink">Working...</span>
                     <span id="loader-step-count" class="text-muted text-[11px]">1 of 3</span>
                 </div>
             </div>
 
-            <!-- Input -->
+            <!-- Chat Input -->
             <div class="p-3 border-t border-line shrink-0">
                 <form id="chat-form" class="bg-canvas border border-line focus-within:border-ink/40 rounded-xl transition-colors">
-                    <textarea id="chat-input" rows="2" placeholder="Describe your idea..."
+                    <textarea id="chat-input" rows="2" placeholder="Describe your idea or request a change..."
                         class="w-full bg-transparent text-sm text-ink placeholder-muted/60 p-3 resize-none focus:outline-none leading-relaxed"></textarea>
                     <div class="flex items-center justify-between px-3 py-2">
                         <span class="text-[11px] text-muted/70">Press Enter</span>
@@ -241,51 +248,53 @@
 
         <!-- MODULE 2: CODE & PREVIEW -->
         <section id="pane-workspace" class="hidden lg:flex flex-1 flex-col bg-card border border-line rounded-2xl overflow-hidden transition-all">
-            <div class="h-11 px-3 border-b border-line flex items-center justify-between shrink-0">
-                <div class="flex items-center gap-1 bg-canvas p-1 rounded-xl border border-line">
-                    <button data-ws-tab="code" class="ws-tab-btn px-3 py-1 rounded-lg text-xs font-medium bg-elevated text-ink cursor-pointer transition-colors">
+            <div class="h-11 px-3 border-b border-line flex items-center justify-between shrink-0 gap-2">
+                <div class="flex items-center gap-1 bg-canvas p-1 rounded-xl border border-line shrink-0">
+                    <button type="button" data-ws-tab="code" class="ws-tab-btn px-3 py-1 rounded-lg text-xs font-medium bg-elevated text-ink cursor-pointer transition-colors">
                         Code
                     </button>
-                    <button data-ws-tab="preview" class="ws-tab-btn px-3 py-1 rounded-lg text-xs font-medium text-muted hover:text-ink cursor-pointer transition-colors">
+                    <button type="button" data-ws-tab="preview" class="ws-tab-btn px-3 py-1 rounded-lg text-xs font-medium text-muted hover:text-ink cursor-pointer transition-colors">
                         Preview
                     </button>
-                    <button data-ws-tab="qa-log" class="ws-tab-btn px-3 py-1 rounded-lg text-xs font-medium text-muted hover:text-ink cursor-pointer transition-colors">
+                    <button type="button" data-ws-tab="qa-log" class="ws-tab-btn px-3 py-1 rounded-lg text-xs font-medium text-muted hover:text-ink cursor-pointer transition-colors">
                         Updates
                     </button>
                 </div>
 
-                <div class="flex items-center gap-1.5">
-                    <span id="dev-badge" class="hidden px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-500 text-[11px] font-medium">
+                <div class="flex items-center gap-1 overflow-x-auto">
+                    <span id="dev-badge" class="hidden px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-500 text-[11px] font-medium shrink-0">
                         Reviewed
                     </span>
-                    <button id="fullscreen-preview-btn" title="Fullscreen Preview" class="hidden p-1.5 rounded-lg hover:bg-elevated text-muted hover:text-ink transition-colors cursor-pointer">
+                    <button type="button" id="fullscreen-preview-btn" title="Fullscreen Preview" class="hidden p-1.5 rounded-lg hover:bg-elevated text-muted hover:text-ink transition-colors cursor-pointer shrink-0">
                         <i id="fullscreen-icon" data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
                     </button>
                     <input type="file" id="upload-file-input" class="hidden" accept=".html,.htm,.js,.jsx,.ts,.tsx,.css,.py,.json,.svg,.txt,.md">
-                    <button id="upload-code-btn" class="px-2.5 py-1.5 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink transition-colors cursor-pointer">
+                    <button type="button" id="upload-code-btn" class="px-2.5 py-1.5 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink transition-colors cursor-pointer shrink-0">
                         Upload
                     </button>
-                    <button id="paste-code-btn" class="px-2.5 py-1.5 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink transition-colors cursor-pointer">
+                    <button type="button" id="paste-code-btn" class="px-2.5 py-1.5 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink transition-colors cursor-pointer shrink-0">
                         Paste
                     </button>
-                    <button id="copy-code-btn" class="px-2.5 py-1.5 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink transition-colors cursor-pointer">
+                    <button type="button" id="copy-code-btn" class="px-2.5 py-1.5 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink transition-colors cursor-pointer shrink-0">
                         Copy
                     </button>
-                    <button id="download-code-btn" class="px-2.5 py-1.5 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink transition-colors cursor-pointer">
+                    <button type="button" id="download-code-btn" class="px-2.5 py-1.5 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink transition-colors cursor-pointer shrink-0">
                         Download
                     </button>
                 </div>
             </div>
 
-            <!-- Code -->
+            <!-- Code View -->
             <div id="ws-view-code" class="flex-1 overflow-auto p-5 font-mono text-sm bg-canvas/50 relative">
-                <pre id="code-pre-wrap" class="m-0"><code id="main-code-display" class="language-html text-muted leading-relaxed">// Your code will appear here</code></pre>
+                <pre class="m-0"><code id="main-code-display" class="language-html text-muted leading-relaxed">// Your code will appear here</code></pre>
+
+                <!-- Inline Paste / Edit Overlay -->
                 <div id="paste-code-modal" class="hidden absolute inset-3 bg-card border border-line rounded-xl p-3.5 flex-col gap-2.5 shadow-xl z-10">
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-medium text-ink">Paste or Edit Code</span>
                         <div class="flex items-center gap-1.5">
                             <button type="button" id="cancel-paste-btn" class="px-2.5 py-1 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink cursor-pointer">Cancel</button>
-                            <button type="button" id="apply-paste-btn" class="px-3 py-1 rounded-lg bg-accent text-accentText text-xs font-medium hover:opacity-90 cursor-pointer">Load Code</button>
+                            <button type="button" id="apply-paste-btn" class="px-3 py-1 rounded-lg bg-accent text-accentText text-xs font-medium hover:opacity-90 cursor-pointer">Load &amp; Save</button>
                         </div>
                     </div>
                     <textarea id="paste-code-textarea" placeholder="Paste your existing code here..."
@@ -293,17 +302,16 @@
                 </div>
             </div>
 
-            <!-- Preview -->
+            <!-- Live Preview View -->
             <div id="ws-view-preview" class="hidden flex-1 flex-col bg-white overflow-hidden relative">
-                <iframe id="preview-iframe" class="w-full flex-1 border-0 bg-white" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-same-origin"></iframe>
+                <iframe id="preview-iframe" title="Live Preview" class="w-full flex-1 border-0 bg-white" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-same-origin"></iframe>
 
-                <!-- Floating CM Tweak Launcher & Window -->
+                <!-- Floating CM Tweak Window -->
                 <div class="absolute bottom-4 right-4 z-20 flex flex-col items-end">
-                    <!-- Compact Floating Chat Card (Hidden by default) -->
                     <div id="cm-floating-window" class="hidden mb-2.5 w-72 sm:w-80 bg-card/95 backdrop-blur-md border border-line rounded-2xl shadow-2xl overflow-hidden flex-col">
                         <div class="h-10 px-3.5 border-b border-line flex items-center justify-between">
-                            <div class="flex items-center gap-2">
-                                <span class="text-xs font-semibold text-ink">CM</span>
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="text-xs font-semibold text-ink shrink-0">CM</span>
                                 <span id="cm-floating-status" class="text-[11px] text-muted truncate">Quick Tweak</span>
                             </div>
                             <button type="button" id="cm-floating-close" class="p-1 rounded-lg hover:bg-elevated text-muted hover:text-ink transition-colors cursor-pointer" title="Minimize">
@@ -311,7 +319,6 @@
                             </button>
                         </div>
 
-                        <!-- Subtle Floating Progress Bar -->
                         <div id="cm-floating-loader" class="hidden w-full h-0.5 bg-line overflow-hidden">
                             <div class="w-1/2 h-full bg-ink loader-track"></div>
                         </div>
@@ -329,7 +336,6 @@
                         </form>
                     </div>
 
-                    <!-- Floating CM Icon Button -->
                     <button type="button" id="cm-floating-toggle" title="Quick Tweak Chat"
                         class="w-10 h-10 rounded-full bg-card border border-line shadow-lg hover:bg-elevated text-ink font-semibold text-xs tracking-tight flex items-center justify-center transition-transform active:scale-95 cursor-pointer">
                         CM
@@ -337,7 +343,7 @@
                 </div>
             </div>
 
-            <!-- Updates Log -->
+            <!-- QA Updates View -->
             <div id="ws-view-qa-log" class="hidden flex-1 overflow-y-auto p-6">
                 <div id="qa-log-list" class="max-w-xl mx-auto space-y-3">
                     <div class="text-xs text-muted text-center py-10">No prompt updates yet.</div>
@@ -346,10 +352,11 @@
         </section>
 
         <!-- DRAWER: SETTINGS & ENGINE PROMPTS -->
-        <aside id="inspector-drawer" class="fixed inset-y-3 right-3 z-40 w-[calc(100%-1.5rem)] max-w-md bg-card border border-line rounded-2xl shadow-2xl transform translate-x-[110%] transition-transform duration-200 flex flex-col overflow-hidden">
-            <div class="h-12 px-4 border-b border-line flex items-center justify-between">
+        <div id="inspector-backdrop" class="hidden fixed inset-0 z-30 bg-black/30 backdrop-blur-[1px]"></div>
+        <aside id="inspector-drawer" class="fixed inset-y-3 right-3 z-40 w-[calc(100%-1.5rem)] max-w-md bg-card border border-line rounded-2xl shadow-2xl transform translate-x-[115%] transition-transform duration-200 flex flex-col overflow-hidden">
+            <div class="h-12 px-4 border-b border-line flex items-center justify-between shrink-0">
                 <span class="font-medium text-sm text-ink">Settings</span>
-                <button id="close-inspector-btn" class="p-1.5 rounded-lg hover:bg-elevated text-muted hover:text-ink cursor-pointer">
+                <button type="button" id="close-inspector-btn" class="p-1.5 rounded-lg hover:bg-elevated text-muted hover:text-ink cursor-pointer">
                     <i data-lucide="x" class="w-4 h-4"></i>
                 </button>
             </div>
@@ -357,8 +364,8 @@
             <div class="flex-1 overflow-y-auto p-4 space-y-5">
                 <!-- Account Info & Deletion -->
                 <div class="space-y-3 pb-4 border-b border-line">
-                    <div class="flex items-center justify-between">
-                        <div class="min-w-0 pr-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="min-w-0">
                             <div class="text-xs font-medium text-ink">Account</div>
                             <div id="settings-user-email" class="text-xs text-muted truncate mt-0.5">—</div>
                             <div id="settings-user-uid" class="text-[10px] font-mono text-muted/70 truncate mt-0.5"></div>
@@ -369,10 +376,9 @@
                         </button>
                     </div>
 
-                    <!-- Inline Confirmation Box (No browser confirm()) -->
                     <div id="delete-account-confirm-box" class="hidden p-3 rounded-xl bg-red-500/10 border border-red-500/25 space-y-2.5">
                         <p class="text-[11px] text-red-500 leading-relaxed">
-                            This will permanently delete all your projects, settings, and login credentials. Enter your password to confirm:
+                            This permanently deletes all your saved projects, settings, and login credentials. Enter your password to confirm:
                         </p>
                         <input type="password" id="delete-account-password" placeholder="Current password"
                             class="w-full px-3 py-1.5 bg-canvas border border-line rounded-lg text-xs text-ink placeholder-muted/60 focus:outline-none focus:border-red-500/50">
@@ -389,17 +395,17 @@
                     </div>
                 </div>
 
-                <!-- Appearance Toggle -->
+                <!-- Appearance -->
                 <div class="flex items-center justify-between pb-4 border-b border-line">
                     <div>
                         <div class="text-xs font-medium text-ink">Appearance</div>
                         <div class="text-[11px] text-muted">Switch workspace theme</div>
                     </div>
                     <div class="flex items-center gap-1 bg-canvas p-1 rounded-xl border border-line">
-                        <button id="theme-light-btn" class="px-3 py-1 rounded-lg text-xs font-medium text-muted hover:text-ink transition-colors cursor-pointer">
+                        <button type="button" id="theme-light-btn" class="px-3 py-1 rounded-lg text-xs font-medium text-muted hover:text-ink transition-colors cursor-pointer">
                             Light
                         </button>
-                        <button id="theme-dark-btn" class="px-3 py-1 rounded-lg text-xs font-medium bg-elevated text-ink transition-colors cursor-pointer">
+                        <button type="button" id="theme-dark-btn" class="px-3 py-1 rounded-lg text-xs font-medium bg-elevated text-ink transition-colors cursor-pointer">
                             Dark
                         </button>
                     </div>
@@ -425,15 +431,15 @@
                             <div id="insp-e1-slug" class="text-[11px] text-muted">Connecting...</div>
                         </div>
                         <div class="flex items-center gap-1.5">
-                            <button id="reset-e1-prompt-btn" title="Revert to default prompt" class="px-2.5 py-1 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink transition-colors cursor-pointer">
+                            <button type="button" id="reset-e1-prompt-btn" title="Revert to default prompt" class="px-2.5 py-1 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink transition-colors cursor-pointer">
                                 Reset
                             </button>
-                            <button id="save-e1-prompt-btn" class="px-3 py-1 rounded-lg bg-elevated hover:opacity-80 text-xs text-ink cursor-pointer">
+                            <button type="button" id="save-e1-prompt-btn" class="px-3 py-1 rounded-lg bg-elevated hover:opacity-80 text-xs text-ink cursor-pointer">
                                 Save
                             </button>
                         </div>
                     </div>
-                    <textarea id="insp-e1-prompt" rows="4" placeholder="No prompt set"
+                    <textarea id="insp-e1-prompt" rows="4" placeholder="Using built-in default prompt"
                         class="w-full p-3 bg-canvas border border-line rounded-xl text-xs font-mono text-ink focus:outline-none focus:border-ink/40"></textarea>
                 </div>
 
@@ -445,15 +451,15 @@
                             <div id="insp-dev-slug" class="text-[11px] text-muted">Connecting...</div>
                         </div>
                         <div class="flex items-center gap-1.5">
-                            <button id="reset-dev-prompt-btn" title="Revert to default prompt" class="px-2.5 py-1 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink transition-colors cursor-pointer">
+                            <button type="button" id="reset-dev-prompt-btn" title="Revert to default prompt" class="px-2.5 py-1 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink transition-colors cursor-pointer">
                                 Reset
                             </button>
-                            <button id="save-dev-prompt-btn" class="px-3 py-1 rounded-lg bg-elevated hover:opacity-80 text-xs text-ink cursor-pointer">
+                            <button type="button" id="save-dev-prompt-btn" class="px-3 py-1 rounded-lg bg-elevated hover:opacity-80 text-xs text-ink cursor-pointer">
                                 Save
                             </button>
                         </div>
                     </div>
-                    <textarea id="insp-dev-prompt" rows="4" placeholder="No prompt set"
+                    <textarea id="insp-dev-prompt" rows="4" placeholder="Using built-in default prompt"
                         class="w-full p-3 bg-canvas border border-line rounded-xl text-xs font-mono text-ink focus:outline-none focus:border-ink/40"></textarea>
                 </div>
 
@@ -464,11 +470,11 @@
                             <div class="text-xs font-medium text-ink">QualityAssuranceEngine</div>
                             <div id="insp-qa-slug" class="text-[11px] text-muted">Connecting...</div>
                         </div>
-                        <button id="save-qa-prompt-btn" class="px-3 py-1 rounded-lg bg-elevated hover:opacity-80 text-xs text-ink cursor-pointer">
+                        <button type="button" id="save-qa-prompt-btn" class="px-3 py-1 rounded-lg bg-elevated hover:opacity-80 text-xs text-ink cursor-pointer">
                             Save
                         </button>
                     </div>
-                    <textarea id="insp-qa-prompt" rows="4" placeholder="No prompt set"
+                    <textarea id="insp-qa-prompt" rows="4" placeholder="Using built-in default prompt"
                         class="w-full p-3 bg-canvas border border-line rounded-xl text-xs font-mono text-ink focus:outline-none focus:border-ink/40"></textarea>
                 </div>
             </div>
@@ -476,12 +482,32 @@
 
     </main>
 
-    <!-- ==================== SCRIPT ==================== -->
+    <!-- ==================== APPLICATION SCRIPT ==================== -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, deleteUser, EmailAuthProvider, reauthenticateWithCredential } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, collection, onSnapshot, updateDoc, setDoc, addDoc, deleteDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import {
+            getAuth,
+            signInWithEmailAndPassword,
+            createUserWithEmailAndPassword,
+            onAuthStateChanged,
+            signOut,
+            deleteUser,
+            EmailAuthProvider,
+            reauthenticateWithCredential
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore,
+            doc,
+            collection,
+            onSnapshot,
+            updateDoc,
+            setDoc,
+            addDoc,
+            deleteDoc,
+            getDocs
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
+        // Firebase Configuration
         const firebaseConfig = {
             apiKey: "AIzaSyA0xWaluD8Th-mtPhV8wTDc8U_DM8Cz1Gw",
             authDomain: "codeme-8d7c2.firebaseapp.com",
@@ -494,8 +520,11 @@
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
         const db = getFirestore(app);
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'codeme-8d7c2';
 
+        // Firestore chunk threshold (keeps every document well under Firestore's 1MB hard limit)
+        const CHUNK_SIZE = 450000;
+
+        // Global App State
         const state = {
             user: null,
             isSignUpMode: false,
@@ -505,112 +534,141 @@
             qaAutoTuneEnabled: true,
             theme: 'dark',
             currentProjectId: null,
-            projectTitle: "Untitled Project",
+            projectTitle: 'Untitled Project',
             projects: [],
             chatHistory: [],
-            latestCode: "",
-            latestLanguage: "html",
+            latestCode: '',
+            latestLanguage: 'html',
             isDevReviewed: false,
             qaCycles: 0,
             engines: {
-                engine1: { api: "", Slug: "", Prompt: "" },
-                dev: { api: "", Slug: "", Prompt: "" },
-                qa: { api: "", Slug: "", Prompt: "" }
+                engine1: { api: '', Slug: '', Prompt: '' },
+                dev: { api: '', Slug: '', Prompt: '' },
+                qa: { api: '', Slug: '', Prompt: '' }
             },
             unsubscribes: []
         };
 
+        // DOM References
+        const $ = (id) => document.getElementById(id);
         const els = {
-            authOverlay: document.getElementById('auth-overlay'),
-            authForm: document.getElementById('auth-form'),
-            authEmail: document.getElementById('auth-email'),
-            authPassword: document.getElementById('auth-password'),
-            authSubmitBtn: document.getElementById('auth-submit-btn'),
-            authBtnText: document.getElementById('auth-btn-text'),
-            authTogglePrompt: document.getElementById('auth-toggle-prompt'),
-            authToggleBtn: document.getElementById('auth-toggle-btn'),
-            authError: document.getElementById('auth-error'),
-            logoutBtn: document.getElementById('logout-btn'),
+            authOverlay: $('auth-overlay'),
+            authForm: $('auth-form'),
+            authEmail: $('auth-email'),
+            authPassword: $('auth-password'),
+            authSubmitBtn: $('auth-submit-btn'),
+            authBtnText: $('auth-btn-text'),
+            authTogglePrompt: $('auth-toggle-prompt'),
+            authToggleBtn: $('auth-toggle-btn'),
+            authError: $('auth-error'),
+            logoutBtn: $('logout-btn'),
 
-            projectsDrawer: document.getElementById('projects-drawer'),
-            projectsBackdrop: document.getElementById('projects-backdrop'),
-            toggleProjectsBtn: document.getElementById('toggle-projects-btn'),
-            closeProjectsBtn: document.getElementById('close-projects-btn'),
-            projectsList: document.getElementById('projects-list'),
-            projectCount: document.getElementById('project-count'),
-            projectTitleInput: document.getElementById('project-title-input'),
-            newProjectBtn: document.getElementById('new-project-btn'),
-            extendedModeBadge: document.getElementById('extended-mode-badge'),
+            projectsDrawer: $('projects-drawer'),
+            projectsBackdrop: $('projects-backdrop'),
+            toggleProjectsBtn: $('toggle-projects-btn'),
+            closeProjectsBtn: $('close-projects-btn'),
+            projectsList: $('projects-list'),
+            projectCount: $('project-count'),
+            projectTitleInput: $('project-title-input'),
+            syncStatusBadge: $('sync-status-badge'),
+            newProjectBtn: $('new-project-btn'),
+            extendedModeBadge: $('extended-mode-badge'),
 
-            dotE1: document.getElementById('dot-e1'),
-            dotDev: document.getElementById('dot-dev'),
-            dotQa: document.getElementById('dot-qa'),
+            dotE1: $('dot-e1'),
+            dotDev: $('dot-dev'),
+            dotQa: $('dot-qa'),
 
-            chatMessages: document.getElementById('chat-messages'),
-            chatForm: document.getElementById('chat-form'),
-            chatInput: document.getElementById('chat-input'),
-            sendBtn: document.getElementById('send-btn'),
+            chatMessages: $('chat-messages'),
+            chatForm: $('chat-form'),
+            chatInput: $('chat-input'),
+            sendBtn: $('send-btn'),
 
-            pipelineLoader: document.getElementById('pipeline-loader'),
-            loaderStepText: document.getElementById('loader-step-text'),
-            loaderStepCount: document.getElementById('loader-step-count'),
+            pipelineLoader: $('pipeline-loader'),
+            loaderStepText: $('loader-step-text'),
+            loaderStepCount: $('loader-step-count'),
 
-            paneWorkspace: document.getElementById('pane-workspace'),
-            mainCodeDisplay: document.getElementById('main-code-display'),
-            devBadge: document.getElementById('dev-badge'),
-            fullscreenPreviewBtn: document.getElementById('fullscreen-preview-btn'),
-            fullscreenIcon: document.getElementById('fullscreen-icon'),
-            uploadFileInput: document.getElementById('upload-file-input'),
-            uploadCodeBtn: document.getElementById('upload-code-btn'),
-            pasteCodeBtn: document.getElementById('paste-code-btn'),
-            pasteCodeModal: document.getElementById('paste-code-modal'),
-            pasteCodeTextarea: document.getElementById('paste-code-textarea'),
-            cancelPasteBtn: document.getElementById('cancel-paste-btn'),
-            applyPasteBtn: document.getElementById('apply-paste-btn'),
-            copyCodeBtn: document.getElementById('copy-code-btn'),
-            downloadCodeBtn: document.getElementById('download-code-btn'),
-            previewIframe: document.getElementById('preview-iframe'),
-            qaLogList: document.getElementById('qa-log-list'),
+            paneWorkspace: $('pane-workspace'),
+            mainCodeDisplay: $('main-code-display'),
+            devBadge: $('dev-badge'),
+            fullscreenPreviewBtn: $('fullscreen-preview-btn'),
+            fullscreenIcon: $('fullscreen-icon'),
+            uploadFileInput: $('upload-file-input'),
+            uploadCodeBtn: $('upload-code-btn'),
+            pasteCodeBtn: $('paste-code-btn'),
+            pasteCodeModal: $('paste-code-modal'),
+            pasteCodeTextarea: $('paste-code-textarea'),
+            cancelPasteBtn: $('cancel-paste-btn'),
+            applyPasteBtn: $('apply-paste-btn'),
+            copyCodeBtn: $('copy-code-btn'),
+            downloadCodeBtn: $('download-code-btn'),
+            previewIframe: $('preview-iframe'),
+            qaLogList: $('qa-log-list'),
 
-            cmFloatingWindow: document.getElementById('cm-floating-window'),
-            cmFloatingToggle: document.getElementById('cm-floating-toggle'),
-            cmFloatingClose: document.getElementById('cm-floating-close'),
-            cmFloatingStatus: document.getElementById('cm-floating-status'),
-            cmFloatingLoader: document.getElementById('cm-floating-loader'),
-            cmFloatingForm: document.getElementById('cm-floating-form'),
-            cmFloatingInput: document.getElementById('cm-floating-input'),
-            cmFloatingSend: document.getElementById('cm-floating-send'),
+            cmFloatingWindow: $('cm-floating-window'),
+            cmFloatingToggle: $('cm-floating-toggle'),
+            cmFloatingClose: $('cm-floating-close'),
+            cmFloatingStatus: $('cm-floating-status'),
+            cmFloatingLoader: $('cm-floating-loader'),
+            cmFloatingForm: $('cm-floating-form'),
+            cmFloatingInput: $('cm-floating-input'),
+            cmFloatingSend: $('cm-floating-send'),
 
-            inspectorDrawer: document.getElementById('inspector-drawer'),
-            toggleInspectorBtn: document.getElementById('toggle-inspector-btn'),
-            closeInspectorBtn: document.getElementById('close-inspector-btn'),
-            settingsUserEmail: document.getElementById('settings-user-email'),
-            settingsUserUid: document.getElementById('settings-user-uid'),
-            triggerDeleteAccountBtn: document.getElementById('trigger-delete-account-btn'),
-            deleteAccountConfirmBox: document.getElementById('delete-account-confirm-box'),
-            deleteAccountPassword: document.getElementById('delete-account-password'),
-            cancelDeleteAccountBtn: document.getElementById('cancel-delete-account-btn'),
-            confirmDeleteAccountBtn: document.getElementById('confirm-delete-account-btn'),
-            themeLightBtn: document.getElementById('theme-light-btn'),
-            themeDarkBtn: document.getElementById('theme-dark-btn'),
-            toggleQaEnabledBtn: document.getElementById('toggle-qa-enabled-btn'),
-            toggleQaEnabledKnob: document.getElementById('toggle-qa-enabled-knob'),
-            inspE1Slug: document.getElementById('insp-e1-slug'),
-            inspE1Prompt: document.getElementById('insp-e1-prompt'),
-            resetE1PromptBtn: document.getElementById('reset-e1-prompt-btn'),
-            saveE1PromptBtn: document.getElementById('save-e1-prompt-btn'),
-            inspDevSlug: document.getElementById('insp-dev-slug'),
-            inspDevPrompt: document.getElementById('insp-dev-prompt'),
-            resetDevPromptBtn: document.getElementById('reset-dev-prompt-btn'),
-            saveDevPromptBtn: document.getElementById('save-dev-prompt-btn'),
-            inspQaSlug: document.getElementById('insp-qa-slug'),
-            inspQaPrompt: document.getElementById('insp-qa-prompt'),
-            saveQaPromptBtn: document.getElementById('save-qa-prompt-btn'),
+            inspectorDrawer: $('inspector-drawer'),
+            inspectorBackdrop: $('inspector-backdrop'),
+            toggleInspectorBtn: $('toggle-inspector-btn'),
+            closeInspectorBtn: $('close-inspector-btn'),
+            settingsUserEmail: $('settings-user-email'),
+            settingsUserUid: $('settings-user-uid'),
+            triggerDeleteAccountBtn: $('trigger-delete-account-btn'),
+            deleteAccountConfirmBox: $('delete-account-confirm-box'),
+            deleteAccountPassword: $('delete-account-password'),
+            cancelDeleteAccountBtn: $('cancel-delete-account-btn'),
+            confirmDeleteAccountBtn: $('confirm-delete-account-btn'),
+            themeLightBtn: $('theme-light-btn'),
+            themeDarkBtn: $('theme-dark-btn'),
+            toggleQaEnabledBtn: $('toggle-qa-enabled-btn'),
+            toggleQaEnabledKnob: $('toggle-qa-enabled-knob'),
+            inspE1Slug: $('insp-e1-slug'),
+            inspE1Prompt: $('insp-e1-prompt'),
+            resetE1PromptBtn: $('reset-e1-prompt-btn'),
+            saveE1PromptBtn: $('save-e1-prompt-btn'),
+            inspDevSlug: $('insp-dev-slug'),
+            inspDevPrompt: $('insp-dev-prompt'),
+            resetDevPromptBtn: $('reset-dev-prompt-btn'),
+            saveDevPromptBtn: $('save-dev-prompt-btn'),
+            inspQaSlug: $('insp-qa-slug'),
+            inspQaPrompt: $('insp-qa-prompt'),
+            saveQaPromptBtn: $('save-qa-prompt-btn'),
 
-            toastContainer: document.getElementById('toast-container')
+            toastContainer: $('toast-container')
         };
 
-        lucide.createIcons();
+        // Safe library wrappers so CDN hiccups never break app functionality
+        function refreshIcons() {
+            if (window.lucide && typeof window.lucide.createIcons === 'function') {
+                window.lucide.createIcons();
+            }
+        }
+
+        function safeHighlight(el) {
+            try {
+                if (window.hljs && typeof window.hljs.highlightElement === 'function') {
+                    delete el.dataset.highlighted;
+                    window.hljs.highlightElement(el);
+                }
+            } catch (_) {}
+        }
+
+        function safeMarkdown(text) {
+            try {
+                if (window.marked && typeof window.marked.parse === 'function') {
+                    return window.marked.parse(text);
+                }
+            } catch (_) {}
+            return `<p>${escapeHtml(text).replace(/\n/g, '<br>')}</p>`;
+        }
+
+        refreshIcons();
 
         function showToast(message, isError = false) {
             const toast = document.createElement('div');
@@ -621,22 +679,44 @@
             els.toastContainer.appendChild(toast);
             setTimeout(() => {
                 toast.classList.add('opacity-0');
-                setTimeout(() => toast.remove(), 200);
-            }, 3200);
+                setTimeout(() => toast.remove(), 220);
+            }, 3400);
+        }
+
+        function setSyncStatus(text, isError = false) {
+            els.syncStatusBadge.textContent = text;
+            els.syncStatusBadge.className = `hidden sm:inline-block text-[11px] shrink-0 ${
+                isError ? 'text-red-500' : 'text-muted/70'
+            }`;
         }
 
         function escapeHtml(str) {
             return String(str || '')
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;");
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
         }
 
-        // ==================== THEME & EXTENDED MODE ====================
-        function applyTheme(mode) {
-            state.theme = mode;
-            const isDark = mode === 'dark';
+        // ==================== CONSISTENT FIRESTORE PATHS ====================
+        // Uses clean top-level users/{uid}/... so Gemini, localhost, and GitHub Pages share the exact same data.
+        function userProjectsCol(uid) {
+            return collection(db, 'users', uid, 'projects');
+        }
+        function userProjectDoc(uid, projectId) {
+            return doc(db, 'users', uid, 'projects', projectId);
+        }
+        function userProjectChunksCol(uid, projectId) {
+            return collection(db, 'users', uid, 'projects', projectId, 'chunks');
+        }
+        function userPrefsDoc(uid) {
+            return doc(db, 'users', uid, 'settings', 'preferences');
+        }
+
+        // ==================== THEME, QA TOGGLE & EXTENDED MODE ====================
+        function applyTheme(mode, persist = true) {
+            state.theme = mode === 'light' ? 'light' : 'dark';
+            const isDark = state.theme === 'dark';
             document.documentElement.classList.toggle('dark', isDark);
 
             els.themeDarkBtn.classList.toggle('bg-elevated', isDark);
@@ -647,13 +727,13 @@
             els.themeLightBtn.classList.toggle('text-ink', !isDark);
             els.themeLightBtn.classList.toggle('text-muted', isDark);
 
-            if (state.user) {
-                setDoc(doc(db, 'artifacts', appId, 'users', state.user.uid, 'settings', 'preferences'), { theme: mode }, { merge: true }).catch(() => {});
+            if (persist && state.user) {
+                setDoc(userPrefsDoc(state.user.uid), { theme: state.theme }, { merge: true }).catch(() => {});
             }
         }
 
-        els.themeLightBtn.addEventListener('click', () => applyTheme('light'));
-        els.themeDarkBtn.addEventListener('click', () => applyTheme('dark'));
+        els.themeLightBtn.addEventListener('click', () => applyTheme('light', true));
+        els.themeDarkBtn.addEventListener('click', () => applyTheme('dark', true));
 
         function setQaAutoTune(enabled, persist = true) {
             state.qaAutoTuneEnabled = Boolean(enabled);
@@ -670,7 +750,7 @@
             }
 
             if (persist && state.user) {
-                setDoc(doc(db, 'artifacts', appId, 'users', state.user.uid, 'settings', 'preferences'), { qaAutoTuneEnabled: state.qaAutoTuneEnabled }, { merge: true }).catch(() => {});
+                setDoc(userPrefsDoc(state.user.uid), { qaAutoTuneEnabled: state.qaAutoTuneEnabled }, { merge: true }).catch(() => {});
             }
         }
 
@@ -681,8 +761,8 @@
         });
 
         function setExtendedMode(active) {
-            state.extendedModeActive = active;
-            if (active) {
+            state.extendedModeActive = Boolean(active);
+            if (state.extendedModeActive) {
                 els.extendedModeBadge.className = 'w-7 h-7 rounded-xl border border-amber-500/40 bg-amber-500/15 text-amber-500 flex items-center justify-center text-xs font-semibold select-none transition-all duration-300 shadow-sm';
                 els.extendedModeBadge.title = 'Extended Mode: Active';
             } else {
@@ -696,15 +776,27 @@
             els.projectsDrawer.classList.remove('-translate-x-[115%]');
             els.projectsBackdrop.classList.remove('hidden');
         }
-
         function closeProjectsDrawer() {
             els.projectsDrawer.classList.add('-translate-x-[115%]');
             els.projectsBackdrop.classList.add('hidden');
         }
 
+        function openInspectorDrawer() {
+            els.inspectorDrawer.classList.remove('translate-x-[115%]');
+            els.inspectorBackdrop.classList.remove('hidden');
+        }
+        function closeInspectorDrawer() {
+            els.inspectorDrawer.classList.add('translate-x-[115%]');
+            els.inspectorBackdrop.classList.add('hidden');
+        }
+
         els.toggleProjectsBtn.addEventListener('click', openProjectsDrawer);
         els.closeProjectsBtn.addEventListener('click', closeProjectsDrawer);
         els.projectsBackdrop.addEventListener('click', closeProjectsDrawer);
+
+        els.toggleInspectorBtn.addEventListener('click', openInspectorDrawer);
+        els.closeInspectorBtn.addEventListener('click', closeInspectorDrawer);
+        els.inspectorBackdrop.addEventListener('click', closeInspectorDrawer);
 
         function setPreviewFullscreen(enable) {
             state.isPreviewFullscreen = enable;
@@ -721,20 +813,15 @@
                 }
                 els.fullscreenIcon.setAttribute('data-lucide', 'maximize-2');
             }
-            lucide.createIcons();
+            refreshIcons();
         }
 
-        els.fullscreenPreviewBtn.addEventListener('click', () => {
-            setPreviewFullscreen(!state.isPreviewFullscreen);
-        });
-
+        els.fullscreenPreviewBtn.addEventListener('click', () => setPreviewFullscreen(!state.isPreviewFullscreen));
         document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && state.isPreviewFullscreen) {
-                setPreviewFullscreen(false);
-            }
+            if (e.key === 'Escape' && state.isPreviewFullscreen) setPreviewFullscreen(false);
         });
 
-        // ==================== AUTH ====================
+        // ==================== AUTHENTICATION ====================
         els.authToggleBtn.addEventListener('click', () => {
             state.isSignUpMode = !state.isSignUpMode;
             els.authError.classList.add('hidden');
@@ -748,13 +835,15 @@
             els.authError.classList.add('hidden');
             els.authSubmitBtn.disabled = true;
             try {
+                const email = els.authEmail.value.trim();
+                const password = els.authPassword.value;
                 if (state.isSignUpMode) {
-                    await createUserWithEmailAndPassword(auth, els.authEmail.value.trim(), els.authPassword.value);
+                    await createUserWithEmailAndPassword(auth, email, password);
                 } else {
-                    await signInWithEmailAndPassword(auth, els.authEmail.value.trim(), els.authPassword.value);
+                    await signInWithEmailAndPassword(auth, email, password);
                 }
             } catch (err) {
-                els.authError.textContent = err.message.replace('Firebase: ', '');
+                els.authError.textContent = (err.message || 'Authentication failed').replace('Firebase: ', '');
                 els.authError.classList.remove('hidden');
             } finally {
                 els.authSubmitBtn.disabled = false;
@@ -765,7 +854,9 @@
 
         onAuthStateChanged(auth, (user) => {
             state.user = user;
-            state.unsubscribes.forEach(u => u());
+            state.unsubscribes.forEach((unsub) => {
+                try { unsub(); } catch (_) {}
+            });
             state.unsubscribes = [];
 
             if (user) {
@@ -800,7 +891,6 @@
         els.confirmDeleteAccountBtn.addEventListener('click', async () => {
             const user = auth.currentUser;
             if (!user) return;
-
             const password = els.deleteAccountPassword.value;
             if (!password) {
                 showToast('Please enter your password to confirm', true);
@@ -811,42 +901,42 @@
             els.confirmDeleteAccountBtn.textContent = 'Deleting...';
 
             try {
-                // 1. Re-authenticate so Firebase allows sensitive account deletion
                 const credential = EmailAuthProvider.credential(user.email, password);
                 await reauthenticateWithCredential(user, credential);
 
-                // 2. Delete all user projects and settings documents from Firestore
                 const uid = user.uid;
-                const projectsSnap = await getDocs(collection(db, 'artifacts', appId, 'users', uid, 'projects'));
+                const projectsSnap = await getDocs(userProjectsCol(uid));
                 const deleteOps = [];
-                projectsSnap.forEach((docSnap) => {
-                    deleteOps.push(deleteDoc(doc(db, 'artifacts', appId, 'users', uid, 'projects', docSnap.id)));
-                });
-                deleteOps.push(deleteDoc(doc(db, 'artifacts', appId, 'users', uid, 'settings', 'preferences')).catch(() => {}));
+                for (const projDoc of projectsSnap.docs) {
+                    const chunksSnap = await getDocs(userProjectChunksCol(uid, projDoc.id));
+                    chunksSnap.forEach((c) => deleteOps.push(deleteDoc(c.ref)));
+                    deleteOps.push(deleteDoc(projDoc.ref));
+                }
+                deleteOps.push(deleteDoc(userPrefsDoc(uid)).catch(() => {}));
                 await Promise.all(deleteOps);
 
-                // 3. Delete the Firebase Auth user record
                 await deleteUser(user);
-
-                els.inspectorDrawer.classList.add('translate-x-[110%]');
+                closeInspectorDrawer();
                 showToast('Account and all stored data permanently deleted');
             } catch (err) {
-                showToast(err.message.replace('Firebase: ', ''), true);
+                showToast((err.message || 'Delete failed').replace('Firebase: ', ''), true);
             } finally {
                 els.confirmDeleteAccountBtn.disabled = false;
                 els.confirmDeleteAccountBtn.textContent = 'Permanently Delete';
             }
         });
 
-        // ==================== FIRESTORE: ENGINES, PROJECTS, SETTINGS ====================
+        // ==================== FIRESTORE SUBSCRIPTIONS ====================
         function subscribeToPreferences() {
             if (!state.user) return;
-            const unsub = onSnapshot(doc(db, 'artifacts', appId, 'users', state.user.uid, 'settings', 'preferences'), (snap) => {
+            const unsub = onSnapshot(userPrefsDoc(state.user.uid), (snap) => {
                 if (snap.exists()) {
                     const prefs = snap.data();
-                    if (prefs.theme) applyTheme(prefs.theme);
+                    if (prefs.theme) applyTheme(prefs.theme, false);
                     if (typeof prefs.qaAutoTuneEnabled === 'boolean') setQaAutoTune(prefs.qaAutoTuneEnabled, false);
                 }
+            }, (err) => {
+                console.error('Preferences sync error:', err);
             });
             state.unsubscribes.push(unsub);
         }
@@ -857,9 +947,9 @@
                     if (snap.exists()) {
                         const d = snap.data();
                         state.engines[key] = {
-                            api: d.api || d.API || '',
-                            Slug: d.Slug || d.slug || '',
-                            Prompt: d.Prompt !== undefined ? d.Prompt : (d.prompt || '')
+                            api: String(d.api || d.API || '').trim(),
+                            Slug: String(d.Slug || d.slug || '').trim(),
+                            Prompt: d.Prompt !== undefined ? String(d.Prompt) : String(d.prompt || '')
                         };
                         if (key === 'qa' && !state.qaAutoTuneEnabled) {
                             dotEl.className = 'w-1.5 h-1.5 rounded-full bg-muted/40';
@@ -874,6 +964,10 @@
                         dotEl.className = 'w-1.5 h-1.5 rounded-full bg-red-500';
                         slugEl.textContent = 'Missing document';
                     }
+                }, (err) => {
+                    dotEl.className = 'w-1.5 h-1.5 rounded-full bg-red-500';
+                    slugEl.textContent = 'Access denied';
+                    console.error(`Backend/${docName} error:`, err);
                 });
             };
 
@@ -884,28 +978,27 @@
             );
         }
 
-        function getUserProjectsCollection() {
-            return collection(db, 'artifacts', appId, 'users', state.user.uid, 'projects');
-        }
-
         function subscribeToProjects() {
             if (!state.user) return;
-            const unsub = onSnapshot(getUserProjectsCollection(), (snap) => {
+            const unsub = onSnapshot(userProjectsCol(state.user.uid), (snap) => {
                 const list = [];
-                snap.forEach(docSnap => {
+                snap.forEach((docSnap) => {
                     list.push({ id: docSnap.id, ...docSnap.data() });
                 });
                 list.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
                 state.projects = list;
                 renderProjectsList();
             }, (err) => {
-                console.error("Projects sync error:", err);
+                console.error('Projects sync error:', err);
+                showToast(`Firebase read error: ${err.code || err.message}`, true);
             });
             state.unsubscribes.push(unsub);
         }
 
+        // ==================== PROJECT PERSISTENCE (WITH LARGE-FILE CHUNKING) ====================
         async function saveCurrentProject(autoTitleFromPrompt = null) {
-            if (!state.user) return;
+            if (!state.user) return false;
+            setSyncStatus('Saving...');
 
             if (!state.currentProjectId && autoTitleFromPrompt) {
                 const clean = autoTitleFromPrompt.trim().slice(0, 38);
@@ -913,49 +1006,99 @@
                 els.projectTitleInput.value = state.projectTitle;
             }
 
+            // Keep chatHistory compact in Firestore so doc size never overflows
+            const compactHistory = state.chatHistory.slice(-40).map((m) => ({
+                role: m.role,
+                content: String(m.content || '').slice(0, 8000)
+            }));
+
+            const codeStr = state.latestCode || '';
+            const needsChunking = codeStr.length > CHUNK_SIZE;
+
             const payload = {
                 title: state.projectTitle || 'Untitled Project',
-                chatHistory: state.chatHistory,
-                latestCode: state.latestCode,
-                latestLanguage: state.latestLanguage,
-                isDevReviewed: state.isDevReviewed,
-                extendedModeActive: state.extendedModeActive,
+                chatHistory: compactHistory,
+                latestCode: needsChunking ? '' : codeStr,
+                isChunked: needsChunking,
+                chunkCount: needsChunking ? Math.ceil(codeStr.length / CHUNK_SIZE) : 0,
+                latestLanguage: state.latestLanguage || 'html',
+                isDevReviewed: Boolean(state.isDevReviewed),
+                extendedModeActive: Boolean(state.extendedModeActive),
                 updatedAt: Date.now()
             };
 
             try {
+                const uid = state.user.uid;
                 if (state.currentProjectId) {
-                    await setDoc(doc(db, 'artifacts', appId, 'users', state.user.uid, 'projects', state.currentProjectId), payload, { merge: true });
+                    await setDoc(userProjectDoc(uid, state.currentProjectId), payload, { merge: true });
                 } else {
                     payload.createdAt = Date.now();
-                    const ref = await addDoc(getUserProjectsCollection(), payload);
+                    const ref = await addDoc(userProjectsCol(uid), payload);
                     state.currentProjectId = ref.id;
-                    renderProjectsList();
                 }
+
+                // Store large files in chunks subcollection if > 450KB
+                const chunksCol = userProjectChunksCol(uid, state.currentProjectId);
+                if (needsChunking) {
+                    const totalChunks = Math.ceil(codeStr.length / CHUNK_SIZE);
+                    const writes = [];
+                    for (let i = 0; i < totalChunks; i++) {
+                        writes.push(
+                            setDoc(doc(chunksCol, String(i)), {
+                                index: i,
+                                data: codeStr.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE)
+                            })
+                        );
+                    }
+                    await Promise.all(writes);
+                }
+
+                renderProjectsList();
+                setSyncStatus('Saved');
+                return true;
             } catch (err) {
-                console.error("Save project failed:", err);
+                console.error('Firebase save failed:', err);
+                setSyncStatus('Sync error', true);
+                showToast(`Firebase save failed: ${err.code || err.message}`, true);
+                return false;
             }
         }
 
-        function loadProject(project) {
+        async function loadProject(project) {
             state.currentProjectId = project.id;
             state.projectTitle = project.title || 'Untitled Project';
             state.chatHistory = Array.isArray(project.chatHistory) ? [...project.chatHistory] : [];
-            state.latestCode = project.latestCode || '';
             state.latestLanguage = project.latestLanguage || 'html';
             state.isDevReviewed = Boolean(project.isDevReviewed);
             setExtendedMode(Boolean(project.extendedModeActive));
 
             els.projectTitleInput.value = state.projectTitle;
-
             els.chatMessages.innerHTML = '';
+
             if (state.chatHistory.length === 0) {
                 els.chatMessages.innerHTML = '<div class="text-xs text-muted text-center py-10">What would you like to build today?</div>';
             } else {
-                state.chatHistory.forEach(msg => appendMessage(msg.role, msg.content, false));
+                state.chatHistory.forEach((msg) => appendMessage(msg.role, msg.content, false));
                 els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
             }
 
+            let loadedCode = project.latestCode || '';
+            if (project.isChunked && state.user) {
+                try {
+                    setSyncStatus('Loading...');
+                    const snap = await getDocs(userProjectChunksCol(state.user.uid, project.id));
+                    const parts = [];
+                    snap.forEach((c) => parts.push(c.data()));
+                    parts.sort((a, b) => a.index - b.index);
+                    loadedCode = parts.map((p) => p.data || '').join('');
+                    setSyncStatus('Saved');
+                } catch (err) {
+                    console.error('Failed loading chunks:', err);
+                    showToast('Could not load chunked code from Firebase', true);
+                }
+            }
+
+            state.latestCode = loadedCode;
             if (state.latestCode) {
                 setCodeOutput(state.latestCode, state.latestLanguage, state.isDevReviewed);
             } else {
@@ -977,6 +1120,7 @@
             state.latestLanguage = 'html';
             state.isDevReviewed = false;
             setExtendedMode(false);
+            setSyncStatus('');
 
             els.projectTitleInput.value = state.projectTitle;
             els.chatMessages.innerHTML = '<div class="text-xs text-muted text-center py-10">What would you like to build today?</div>';
@@ -995,7 +1139,7 @@
             }
 
             els.projectsList.innerHTML = '';
-            state.projects.forEach(proj => {
+            state.projects.forEach((proj) => {
                 const isActive = proj.id === state.currentProjectId;
                 const row = document.createElement('div');
                 row.className = `group flex items-center justify-between px-3 py-2.5 rounded-xl text-xs cursor-pointer transition-colors ${
@@ -1008,13 +1152,19 @@
                 row.appendChild(titleSpan);
 
                 const delBtn = document.createElement('button');
-                delBtn.className = 'opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-canvas text-muted hover:text-red-500 transition-opacity cursor-pointer';
+                delBtn.type = 'button';
+                delBtn.className = 'opacity-70 sm:opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-canvas text-muted hover:text-red-500 transition-opacity cursor-pointer';
                 delBtn.innerHTML = '<i data-lucide="trash-2" class="w-3.5 h-3.5"></i>';
                 delBtn.title = 'Delete project';
                 delBtn.addEventListener('click', async (e) => {
                     e.stopPropagation();
                     try {
-                        await deleteDoc(doc(db, 'artifacts', appId, 'users', state.user.uid, 'projects', proj.id));
+                        const uid = state.user.uid;
+                        const chunksSnap = await getDocs(userProjectChunksCol(uid, proj.id));
+                        await Promise.all([
+                            ...chunksSnap.docs.map((c) => deleteDoc(c.ref)),
+                            deleteDoc(userProjectDoc(uid, proj.id))
+                        ]);
                         if (state.currentProjectId === proj.id) resetWorkspace();
                         showToast('Project deleted');
                     } catch (err) {
@@ -1026,10 +1176,25 @@
                 row.addEventListener('click', () => loadProject(proj));
                 els.projectsList.appendChild(row);
             });
-            lucide.createIcons();
+            refreshIcons();
         }
 
-        // Manual Prompt Saves & Resets
+        // New Project & Inline Rename Handlers
+        els.newProjectBtn.addEventListener('click', () => {
+            resetWorkspace();
+            showToast('Started new project');
+        });
+
+        els.projectTitleInput.addEventListener('change', async () => {
+            const nextTitle = els.projectTitleInput.value.trim() || 'Untitled Project';
+            state.projectTitle = nextTitle;
+            els.projectTitleInput.value = nextTitle;
+            if (state.currentProjectId || state.latestCode || state.chatHistory.length > 0) {
+                await saveCurrentProject();
+            }
+        });
+
+        // Manual Engine Prompt Saves & Resets
         const savePrompt = async (docName, textarea) => {
             if (!state.user) return;
             try {
@@ -1057,18 +1222,25 @@
         els.saveDevPromptBtn.addEventListener('click', () => savePrompt('DevEngine', els.inspDevPrompt));
         els.saveQaPromptBtn.addEventListener('click', () => savePrompt('QualityAssuranceEngine', els.inspQaPrompt));
 
-        // ==================== AI PIPELINE ====================
-        async function callEngine({ api, Slug }, messages, maxTokens = 16384) {
-            if (!api || !Slug) throw new Error("Missing API key or model slug.");
-            const isOpenRouter = api.startsWith('sk-or-');
-            const endpoint = isOpenRouter ? 'https://openrouter.ai/api/v1/chat/completions' : 'https://api.openai.com/v1/chat/completions';
+        // ==================== AI ENGINE CALLS & CODE PARSING ====================
+        async function callEngine({ api, Slug }, messages) {
+            const cleanApi = String(api || '').replace(/^["']|["']$/g, '').trim();
+            const cleanSlug = String(Slug || '').replace(/^["']|["']$/g, '').trim();
+            if (!cleanApi || !cleanSlug) {
+                throw new Error('Missing API key or model Slug in Firebase Backend collection.');
+            }
+
+            const isOpenRouter = cleanApi.startsWith('sk-or-');
+            const endpoint = isOpenRouter
+                ? 'https://openrouter.ai/api/v1/chat/completions'
+                : 'https://api.openai.com/v1/chat/completions';
 
             const headers = {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${api.trim()}`
+                'Authorization': `Bearer ${cleanApi}`
             };
             if (isOpenRouter) {
-                headers['HTTP-Referer'] = window.location.origin;
+                headers['HTTP-Referer'] = window.location.origin || 'https://codeme.app';
                 headers['X-Title'] = 'CodeMe';
             }
 
@@ -1076,16 +1248,15 @@
                 method: 'POST',
                 headers,
                 body: JSON.stringify({
-                    model: Slug.trim(),
+                    model: cleanSlug,
                     messages,
-                    temperature: 0.25,
-                    max_tokens: maxTokens
+                    temperature: 0.25
                 })
             });
 
             if (!res.ok) {
                 const errText = await res.text();
-                throw new Error(`API Error (${res.status}): ${errText}`);
+                throw new Error(`API Error (${res.status}): ${errText.slice(0, 260)}`);
             }
 
             const data = await res.json();
@@ -1103,12 +1274,14 @@
                 const lang = (match[1] || 'html').toLowerCase();
                 if (lang === 'diff' || lang === 'patch') continue;
                 const code = match[2].trim();
-                if (!best || code.length > best.code.length) best = { lang, code, isTruncated: false };
+                if (!best || code.length > best.code.length) {
+                    best = { lang, code, isTruncated: false };
+                }
             }
             if (best) return best;
 
             const unclosedMatch = text.match(/```([a-zA-Z0-9_-]*)\n([\s\S]+)$/);
-            if (unclosedMatch && unclosedMatch[1] !== 'diff') {
+            if (unclosedMatch && unclosedMatch[1] !== 'diff' && unclosedMatch[1] !== 'patch') {
                 return {
                     lang: (unclosedMatch[1] || 'html').toLowerCase(),
                     code: unclosedMatch[2].trim(),
@@ -1138,10 +1311,8 @@
                     updated = updated.replace(search, () => replace);
                     appliedCount++;
                 } else {
-                    // Fallback: match ignoring trailing whitespace per line
-                    const normLines = (s) => s.split(/\r?\n/).map(l => l.trimEnd());
                     const srcLines = updated.split(/\r?\n/);
-                    const searchLines = normLines(search);
+                    const searchLines = search.split(/\r?\n/).map((l) => l.trimEnd());
                     for (let i = 0; i <= srcLines.length - searchLines.length; i++) {
                         let allMatch = true;
                         for (let j = 0; j < searchLines.length; j++) {
@@ -1164,7 +1335,11 @@
 
         function detectLanguageFromFilename(filename) {
             const ext = (filename.split('.').pop() || '').toLowerCase();
-            const map = { html: 'html', htm: 'html', js: 'javascript', jsx: 'javascript', ts: 'typescript', tsx: 'typescript', py: 'python', css: 'css', json: 'json', svg: 'svg' };
+            const map = {
+                html: 'html', htm: 'html', js: 'javascript', jsx: 'javascript',
+                ts: 'typescript', tsx: 'typescript', py: 'python',
+                css: 'css', json: 'json', svg: 'svg'
+            };
             return map[ext] || 'html';
         }
 
@@ -1185,8 +1360,7 @@
 
             els.mainCodeDisplay.className = `language-${lang} text-ink leading-relaxed`;
             els.mainCodeDisplay.textContent = code;
-            delete els.mainCodeDisplay.dataset.highlighted;
-            hljs.highlightElement(els.mainCodeDisplay);
+            safeHighlight(els.mainCodeDisplay);
 
             els.devBadge.classList.toggle('hidden', !isDevReviewed);
 
@@ -1207,6 +1381,7 @@
             }
         }
 
+        // ==================== MULTI-ENGINE PIPELINE ====================
         async function runPipeline(userPrompt) {
             if (state.isProcessing || !userPrompt.trim()) return;
             state.isProcessing = true;
@@ -1233,16 +1408,21 @@ new replacement lines
 >>>>>>> REPLACE
 Include 2-3 unchanged context lines inside SEARCH so each match is unique. Only output a full code block if the user explicitly asks to rewrite everything from scratch.` : '';
 
+            // Keep recent conversation concise for API context
+            const recentHistory = state.chatHistory.slice(-8).map((m) => ({
+                role: m.role,
+                content: m.role === 'assistant' && m.content.length > 3500
+                    ? m.content.slice(0, 3500) + '\n[...truncated for context...]'
+                    : m.content
+            }));
+
             try {
                 // 1. Engine1
-                setLoader(true, hasExistingCode ? 'Engine1 preparing line edits...' : 'Engine1 writing code...', `1 of ${totalSteps}`);
+                setLoader(true, hasExistingCode ? 'Engine1 preparing edits...' : 'Engine1 writing code...', `1 of ${totalSteps}`);
                 const e1System = (state.engines.engine1.Prompt.trim() ||
-                    "You are Engine1. Write clean, complete, runnable code without placeholders.") + patchInstructions;
+                    'You are Engine1. Write clean, complete, runnable code without placeholders.') + patchInstructions;
 
-                const e1Messages = [
-                    { role: 'system', content: e1System },
-                    ...state.chatHistory
-                ];
+                const e1Messages = [{ role: 'system', content: e1System }, ...recentHistory];
                 if (hasExistingCode) {
                     e1Messages.push({
                         role: 'user',
@@ -1272,29 +1452,25 @@ Include 2-3 unchanged context lines inside SEARCH so each match is unique. Only 
                     }
                 }
 
-                // 2. DevEngine (with surgical patch verification & Extended Mode fallback)
+                // 2. DevEngine
                 setLoader(true, 'DevEngine reviewing & verifying...', `2 of ${totalSteps}`);
                 const devBaseSystem = (state.engines.dev.Prompt.trim() ||
-                    "You are DevEngine, a senior code reviewer and debugger. Inspect Engine1's changes against the user's request and fix any syntax errors, logic bugs, or broken UI.") + patchInstructions;
+                    'You are DevEngine, a senior code reviewer and debugger. Inspect Engine1\'s changes against the user\'s request and fix any syntax errors, logic bugs, or broken UI.') + patchInstructions;
 
                 const devSystem = hasExistingCode
-                    ? `${devBaseSystem}\n\nIMPORTANT: The user is editing an existing codebase. Review the resulting code below. NEVER complain that only a snippet was provided—the complete updated file is shown below. If everything works properly, reply with [VERIFIED_OK] and a brief confirmation. Only output SEARCH/REPLACE blocks if a bug needs fixing.`
-                    : `${devBaseSystem}
-
-EXTENDED MODE PROTOCOL:
-If Engine1's code is partly complete, truncated, has placeholders/breaks, or failed to cleanly apply edits on a large file, activate Extended Mode by including [EXTENDED_MODE] at the start of your response.`;
+                    ? `${devBaseSystem}\n\nIMPORTANT: The user is editing an existing codebase. The complete resulting file is shown below. If everything works properly, reply with [VERIFIED_OK] followed by a brief summary. Only output SEARCH/REPLACE blocks if a bug needs fixing.`
+                    : `${devBaseSystem}\n\nEXTENDED MODE PROTOCOL:\nIf Engine1's code is partly complete, truncated, or has placeholders/breaks, include [EXTENDED_MODE] at the start of your response.`;
 
                 const devReviewPrompt = hasExistingCode
                     ? `Original User Request:\n${userPrompt}\n\nEngine1 Response:\n${e1Output}\n\nComplete Resulting Code After Engine1 Edit (${workingLang}):\n\`\`\`${workingLang}\n${workingCode}\n\`\`\`\n\nVerify this complete resulting code. If valid and accurate, respond with [VERIFIED_OK] followed by a short summary. If a fix is needed, output SEARCH/REPLACE blocks.`
                     : `Original User Request:\n${userPrompt}\n\nEngine1 Output:\n${e1Output}\n\nInspect the code for bugs, breaks, or incomplete sections. Activate [EXTENDED_MODE] if the code is partly complete or large, fill in all gaps, verify against the original prompt, and output the complete working code block.`;
 
-                let devRes = await callEngine(state.engines.dev, [
+                const devRes = await callEngine(state.engines.dev, [
                     { role: 'system', content: devSystem },
                     { role: 'user', content: devReviewPrompt }
                 ]);
                 let devOutput = devRes.content.replace(/\[EXTENDED_MODE\]\s*/gi, '').trim();
 
-                // Apply DevEngine SEARCH/REPLACE patches if returned
                 const devPatches = hasExistingCode ? parseSearchReplaceBlocks(devOutput) : [];
                 if (devPatches.length > 0) {
                     const { updated, appliedCount } = applySearchReplaceBlocks(workingCode, devPatches);
@@ -1313,8 +1489,9 @@ If Engine1's code is partly complete, truncated, has placeholders/breaks, or fai
                     }
                 }
 
+                // Extended Mode Continuation & Re-Verification (for new/full-file builds)
                 const e1Extracted = extractCode(e1Output);
-                let currentExtracted = extractCode(devOutput) || e1Extracted;
+                const currentExtracted = extractCode(devOutput) || e1Extracted;
                 const e1WasIncomplete = !hasExistingCode && e1Extracted ? isCodeIncomplete(e1Extracted.code, e1Extracted.lang, e1Res.finishReason) : false;
                 const devWasIncomplete = !hasExistingCode && currentExtracted ? isCodeIncomplete(currentExtracted.code, currentExtracted.lang, devRes.finishReason) : false;
                 const triggeredExtended = !hasExistingCode && (/\[EXTENDED_MODE\]/i.test(devRes.content) || e1WasIncomplete || devWasIncomplete);
@@ -1325,7 +1502,6 @@ If Engine1's code is partly complete, truncated, has placeholders/breaks, or fai
                         showToast('Extended Mode turned on');
                     }
 
-                    // Stitch/Continue Loop: if the code block was cut off or left incomplete, continue from the exact tail
                     let stitchedCode = currentExtracted.code;
                     let stitchedLang = currentExtracted.lang || 'html';
                     let attempts = 0;
@@ -1338,7 +1514,7 @@ If Engine1's code is partly complete, truncated, has placeholders/breaks, or fai
                         const continuePrompt = `EXTENDED MODE CONTINUATION:
 The code below for "${userPrompt}" was cut off or left incomplete.
 Continue writing the EXACT remaining code starting immediately after the last character shown below.
-Do NOT repeat earlier code. Do NOT summarize or use placeholders. Close all tags/blocks properly and end with \`\`\`.
+Do NOT repeat earlier code. Close all tags/blocks properly and end with \`\`\`.
 
 Last part of current code:
 \`\`\`${stitchedLang}
@@ -1360,23 +1536,12 @@ ${tailContext}`;
 
                     // Final DevEngine Re-Run Verification Pass
                     setLoader(true, 'DevEngine verifying completed build...', `2 of ${totalSteps}`);
-                    const verifyPrompt = `EXTENDED MODE FINAL VERIFICATION:
-Original User Request:
-${userPrompt}
-
-Completed Code (${stitchedLang}):
-\`\`\`${stitchedLang}
-${stitchedCode}
-\`\`\`
-
-Re-run a full check on this completed code:
-1. Ensure there are zero breaks, syntax errors, duplicate seams, or missing closing tags.
-2. Verify every requirement from the original prompt is fulfilled.
-3. If everything is complete and valid, respond with [VERIFIED_OK] followed by a short 1-sentence confirmation. Only output a new full code block if a critical fix is needed.`;
-
                     const verifyRes = await callEngine(state.engines.dev, [
                         { role: 'system', content: devBaseSystem },
-                        { role: 'user', content: verifyPrompt }
+                        {
+                            role: 'user',
+                            content: `EXTENDED MODE FINAL VERIFICATION:\nOriginal Request:\n${userPrompt}\n\nCompleted Code (${stitchedLang}):\n\`\`\`${stitchedLang}\n${stitchedCode}\n\`\`\`\n\nCheck for syntax errors, seams, or missing tags. If valid, respond with [VERIFIED_OK] followed by a short 1-sentence confirmation. Only output a new code block if a critical fix is needed.`
+                        }
                     ]);
 
                     const verifiedExtracted = extractCode(verifyRes.content);
@@ -1385,16 +1550,18 @@ Re-run a full check on this completed code:
                         stitchedLang = verifiedExtracted.lang;
                     }
 
-                    setCodeOutput(stitchedCode, stitchedLang, true);
                     workingCode = stitchedCode;
                     workingLang = stitchedLang;
+                    setCodeOutput(workingCode, workingLang, true);
                     const cleanSummary = verifyRes.content.replace(/\[VERIFIED_OK\]\s*/gi, '').replace(/```[\s\S]*?```/g, '').trim();
-                    devOutput = `${cleanSummary || 'Extended Mode completed and verified the full codebase.'}\n\n\`\`\`${stitchedLang}\n${stitchedCode}\n\`\`\``;
+                    devOutput = cleanSummary || 'Extended Mode completed and verified the full codebase.';
                 }
 
+                // Ensure assistant bubble is never empty
                 const strippedDev = devOutput.replace(/\[VERIFIED_OK\]\s*/gi, '').trim();
                 const strippedE1 = e1Output.replace(/\[VERIFIED_OK\]\s*/gi, '').trim();
                 const cleanFinalChat = strippedDev || strippedE1 || (workingCode ? 'Code updated and verified.' : 'Done.');
+
                 state.chatHistory.push({ role: 'assistant', content: cleanFinalChat });
                 appendMessage('assistant', cleanFinalChat);
 
@@ -1409,10 +1576,9 @@ Re-run a full check on this completed code:
                     setLoader(true, 'QA refining engine prompts...', '3 of 3');
                     await runQualityAssurance(userPrompt, e1Output, cleanFinalChat, e1System, devBaseSystem);
                 }
-
             } catch (err) {
-                appendMessage('error', err.message);
-                showToast(err.message, true);
+                appendMessage('error', err.message || 'Pipeline error');
+                showToast(err.message || 'Pipeline error', true);
             } finally {
                 state.isProcessing = false;
                 els.sendBtn.disabled = false;
@@ -1424,7 +1590,7 @@ Re-run a full check on this completed code:
         async function runQualityAssurance(userPrompt, e1Output, devOutput, currentE1Prompt, currentDevPrompt) {
             if (!state.engines.qa.api || !state.engines.qa.Slug) return;
 
-            const qaSystem = `${state.engines.qa.Prompt ? state.engines.qa.Prompt + '\n\n' : ''}You are QualityAssuranceEngine. Review the user's request, Engine1's initial code, and DevEngine's reviewed code. Identify any mistakes made by Engine1 or missed by DevEngine, and return updated system prompts for BOTH engines to prevent future issues.
+            const qaSystem = `${state.engines.qa.Prompt ? state.engines.qa.Prompt + '\n\n' : ''}You are QualityAssuranceEngine. Review the user's request, Engine1's initial output, and DevEngine's reviewed output. Identify any mistakes made by Engine1 or missed by DevEngine, and return updated system prompts for BOTH engines.
 
 Respond ONLY with valid JSON (no markdown fences):
 {
@@ -1433,20 +1599,7 @@ Respond ONLY with valid JSON (no markdown fences):
   "updatedDevEnginePrompt": "Refined system prompt for DevEngine"
 }`;
 
-            const qaPayload = `User Request:
-${userPrompt}
-
-Current Engine1 Prompt:
-"""${currentE1Prompt}"""
-
-Engine1 Output:
-${e1Output}
-
-Current DevEngine Prompt:
-"""${currentDevPrompt}"""
-
-DevEngine Final Output:
-${devOutput}`;
+            const qaPayload = `User Request:\n${userPrompt}\n\nCurrent Engine1 Prompt:\n"""${currentE1Prompt}"""\n\nEngine1 Output:\n${e1Output.slice(0, 6000)}\n\nCurrent DevEngine Prompt:\n"""${currentDevPrompt}"""\n\nDevEngine Final Output:\n${devOutput.slice(0, 6000)}`;
 
             try {
                 const qaRes = await callEngine(state.engines.qa, [
@@ -1473,18 +1626,17 @@ ${devOutput}`;
             }
         }
 
-        // ==================== UI HELPERS ====================
+        // ==================== UI RENDERERS ====================
         function formatChatMarkdown(rawText) {
-            // Convert raw SEARCH/REPLACE blocks into fenced diff blocks so '<' isn't parsed as hidden HTML
             const formatted = String(rawText || '').replace(
                 /<<<<<<< SEARCH\r?\n([\s\S]*?)\r?\n=======\r?\n([\s\S]*?)\r?\n>>>>>>> REPLACE/g,
                 (_, search, replace) => {
-                    const delLines = search.split(/\r?\n/).map(l => `- ${l}`).join('\n');
-                    const addLines = replace.split(/\r?\n/).map(l => `+ ${l}`).join('\n');
+                    const delLines = search.split(/\r?\n/).map((l) => `- ${l}`).join('\n');
+                    const addLines = replace.split(/\r?\n/).map((l) => `+ ${l}`).join('\n');
                     return `\n\`\`\`diff\n${delLines}\n${addLines}\n\`\`\`\n`;
                 }
             );
-            return marked.parse(formatted);
+            return safeMarkdown(formatted);
         }
 
         function appendMessage(role, content, shouldScroll = true) {
@@ -1498,7 +1650,7 @@ ${devOutput}`;
             } else if (role === 'assistant') {
                 div.className = 'bg-elevated/70 border border-line px-4 py-3 rounded-2xl rounded-tl-sm text-sm text-ink prose dark:prose-invert max-w-none overflow-hidden';
                 div.innerHTML = formatChatMarkdown(safeContent);
-                div.querySelectorAll('pre code').forEach(b => hljs.highlightElement(b));
+                div.querySelectorAll('pre code').forEach((b) => safeHighlight(b));
             } else {
                 div.className = 'p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs';
                 div.textContent = safeContent;
@@ -1531,7 +1683,7 @@ ${devOutput}`;
             els.qaLogList.prepend(item);
         }
 
-        // ==================== EVENTS ====================
+        // ==================== EVENT BINDINGS ====================
         function bindChatSubmit(formEl, inputEl) {
             formEl.addEventListener('submit', (e) => {
                 e.preventDefault();
@@ -1565,41 +1717,44 @@ ${devOutput}`;
             els.cmFloatingWindow.classList.remove('flex');
         });
 
-        document.querySelectorAll('.ws-tab-btn').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const target = btn.dataset.wsTab;
-                document.querySelectorAll('.ws-tab-btn').forEach(b => {
-                    b.classList.remove('bg-elevated', 'text-ink');
-                    b.classList.add('text-muted');
-                });
-                btn.classList.add('bg-elevated', 'text-ink');
-                btn.classList.remove('text-muted');
-
-                document.getElementById('ws-view-code').classList.toggle('hidden', target !== 'code');
-                document.getElementById('ws-view-preview').classList.toggle('hidden', target !== 'preview');
-                document.getElementById('ws-view-preview').classList.toggle('flex', target === 'preview');
-                document.getElementById('ws-view-qa-log').classList.toggle('hidden', target !== 'qa-log');
-
-                // Show Fullscreen button only on Preview tab (or exit fullscreen if leaving Preview)
-                els.fullscreenPreviewBtn.classList.toggle('hidden', target !== 'preview');
-                if (target !== 'preview' && state.isPreviewFullscreen) {
-                    setPreviewFullscreen(false);
-                }
+        // Workspace Tabs
+        function switchWorkspaceTab(target) {
+            document.querySelectorAll('.ws-tab-btn').forEach((b) => {
+                const active = b.dataset.wsTab === target;
+                b.classList.toggle('bg-elevated', active);
+                b.classList.toggle('text-ink', active);
+                b.classList.toggle('text-muted', !active);
             });
+
+            $('ws-view-code').classList.toggle('hidden', target !== 'code');
+            $('ws-view-preview').classList.toggle('hidden', target !== 'preview');
+            $('ws-view-preview').classList.toggle('flex', target === 'preview');
+            $('ws-view-qa-log').classList.toggle('hidden', target !== 'qa-log');
+
+            els.fullscreenPreviewBtn.classList.toggle('hidden', target !== 'preview');
+            if (target !== 'preview' && state.isPreviewFullscreen) {
+                setPreviewFullscreen(false);
+            }
+        }
+
+        document.querySelectorAll('.ws-tab-btn').forEach((btn) => {
+            btn.addEventListener('click', () => switchWorkspaceTab(btn.dataset.wsTab));
         });
 
-        document.querySelectorAll('.mobile-tab-btn').forEach(btn => {
+        // Mobile Tabs
+        document.querySelectorAll('.mobile-tab-btn').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const target = btn.dataset.mobileTab;
-                document.querySelectorAll('.mobile-tab-btn').forEach(b => {
-                    b.classList.remove('bg-elevated', 'text-ink');
-                    b.classList.add('bg-card', 'text-muted');
+                document.querySelectorAll('.mobile-tab-btn').forEach((b) => {
+                    const active = b.dataset.mobileTab === target;
+                    b.classList.toggle('bg-elevated', active);
+                    b.classList.toggle('text-ink', active);
+                    b.classList.toggle('bg-card', !active);
+                    b.classList.toggle('text-muted', !active);
                 });
-                btn.classList.add('bg-elevated', 'text-ink');
-                btn.classList.remove('bg-card', 'text-muted');
 
-                const chat = document.getElementById('pane-chat');
-                const ws = document.getElementById('pane-workspace');
+                const chat = $('pane-chat');
+                const ws = $('pane-workspace');
                 chat.classList.toggle('hidden', target !== 'chat');
                 chat.classList.toggle('flex', target === 'chat');
                 ws.classList.toggle('hidden', target !== 'workspace');
@@ -1607,17 +1762,7 @@ ${devOutput}`;
             });
         });
 
-        els.copyCodeBtn.addEventListener('click', () => {
-            const ta = document.createElement('textarea');
-            ta.value = state.latestCode || els.mainCodeDisplay.textContent;
-            document.body.appendChild(ta);
-            ta.select();
-            document.execCommand('copy');
-            document.body.removeChild(ta);
-            showToast('Copied to clipboard');
-        });
-
-        // Upload & Paste Code Handlers
+        // Upload, Paste, Copy, Download
         els.uploadCodeBtn.addEventListener('click', () => els.uploadFileInput.click());
 
         els.uploadFileInput.addEventListener('change', (e) => {
@@ -1631,15 +1776,17 @@ ${devOutput}`;
                     state.projectTitle = file.name;
                     els.projectTitleInput.value = file.name;
                 }
+                switchWorkspaceTab('code');
                 setCodeOutput(content, lang, false);
-                await saveCurrentProject();
-                showToast(`Loaded ${file.name}`);
+                const ok = await saveCurrentProject();
+                if (ok) showToast(`Uploaded & saved ${file.name} to Firebase`);
                 els.uploadFileInput.value = '';
             };
             reader.readAsText(file);
         });
 
         els.pasteCodeBtn.addEventListener('click', () => {
+            switchWorkspaceTab('code');
             els.pasteCodeTextarea.value = state.latestCode || '';
             els.pasteCodeModal.classList.remove('hidden');
             els.pasteCodeModal.classList.add('flex');
@@ -1660,13 +1807,23 @@ ${devOutput}`;
             const detectedLang = pasted.trim().startsWith('<') ? 'html' : (state.latestLanguage || 'javascript');
             setCodeOutput(pasted, detectedLang, false);
             els.cancelPasteBtn.click();
-            await saveCurrentProject();
-            showToast('Code loaded into editor');
+            const ok = await saveCurrentProject();
+            if (ok) showToast('Code loaded & saved to Firebase');
+        });
+
+        els.copyCodeBtn.addEventListener('click', () => {
+            const ta = document.createElement('textarea');
+            ta.value = state.latestCode || els.mainCodeDisplay.textContent;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showToast('Copied to clipboard');
         });
 
         els.downloadCodeBtn.addEventListener('click', () => {
             const content = state.latestCode || els.mainCodeDisplay.textContent;
-            const extMap = { html: 'html', javascript: 'js', js: 'js', python: 'py', py: 'py', css: 'css', ts: 'ts' };
+            const extMap = { html: 'html', javascript: 'js', js: 'js', python: 'py', py: 'py', css: 'css', ts: 'ts', svg: 'svg' };
             const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
             const a = document.createElement('a');
             a.href = URL.createObjectURL(blob);
@@ -1674,9 +1831,6 @@ ${devOutput}`;
             a.download = `${safeName}.${extMap[state.latestLanguage] || 'txt'}`;
             a.click();
         });
-
-        els.toggleInspectorBtn.addEventListener('click', () => els.inspectorDrawer.classList.remove('translate-x-[110%]'));
-        els.closeInspectorBtn.addEventListener('click', () => els.inspectorDrawer.classList.add('translate-x-[110%]'));
     </script>
 </body>
 </html>
