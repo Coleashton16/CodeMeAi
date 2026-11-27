@@ -405,6 +405,18 @@
                     </div>
                 </div>
 
+                <!-- QA Auto-Tuning Toggle -->
+                <div class="flex items-center justify-between pb-4 border-b border-line">
+                    <div>
+                        <div class="text-xs font-medium text-ink">QA Auto-Tuning</div>
+                        <div class="text-[11px] text-muted">Refine prompts after each run</div>
+                    </div>
+                    <button type="button" id="toggle-qa-enabled-btn" role="switch" aria-checked="true"
+                        class="w-11 h-6 rounded-full bg-emerald-500 p-0.5 transition-colors cursor-pointer flex items-center">
+                        <span id="toggle-qa-enabled-knob" class="w-5 h-5 rounded-full bg-white shadow transform translate-x-5 transition-transform"></span>
+                    </button>
+                </div>
+
                 <!-- Engine1 -->
                 <div class="space-y-2">
                     <div class="flex items-center justify-between">
@@ -412,9 +424,14 @@
                             <div class="text-xs font-medium text-ink">Engine1</div>
                             <div id="insp-e1-slug" class="text-[11px] text-muted">Connecting...</div>
                         </div>
-                        <button id="save-e1-prompt-btn" class="px-3 py-1 rounded-lg bg-elevated hover:opacity-80 text-xs text-ink cursor-pointer">
-                            Save
-                        </button>
+                        <div class="flex items-center gap-1.5">
+                            <button id="reset-e1-prompt-btn" title="Revert to default prompt" class="px-2.5 py-1 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink transition-colors cursor-pointer">
+                                Reset
+                            </button>
+                            <button id="save-e1-prompt-btn" class="px-3 py-1 rounded-lg bg-elevated hover:opacity-80 text-xs text-ink cursor-pointer">
+                                Save
+                            </button>
+                        </div>
                     </div>
                     <textarea id="insp-e1-prompt" rows="4" placeholder="No prompt set"
                         class="w-full p-3 bg-canvas border border-line rounded-xl text-xs font-mono text-ink focus:outline-none focus:border-ink/40"></textarea>
@@ -427,9 +444,14 @@
                             <div class="text-xs font-medium text-ink">DevEngine</div>
                             <div id="insp-dev-slug" class="text-[11px] text-muted">Connecting...</div>
                         </div>
-                        <button id="save-dev-prompt-btn" class="px-3 py-1 rounded-lg bg-elevated hover:opacity-80 text-xs text-ink cursor-pointer">
-                            Save
-                        </button>
+                        <div class="flex items-center gap-1.5">
+                            <button id="reset-dev-prompt-btn" title="Revert to default prompt" class="px-2.5 py-1 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink transition-colors cursor-pointer">
+                                Reset
+                            </button>
+                            <button id="save-dev-prompt-btn" class="px-3 py-1 rounded-lg bg-elevated hover:opacity-80 text-xs text-ink cursor-pointer">
+                                Save
+                            </button>
+                        </div>
                     </div>
                     <textarea id="insp-dev-prompt" rows="4" placeholder="No prompt set"
                         class="w-full p-3 bg-canvas border border-line rounded-xl text-xs font-mono text-ink focus:outline-none focus:border-ink/40"></textarea>
@@ -480,6 +502,7 @@
             isProcessing: false,
             isPreviewFullscreen: false,
             extendedModeActive: false,
+            qaAutoTuneEnabled: true,
             theme: 'dark',
             currentProjectId: null,
             projectTitle: "Untitled Project",
@@ -570,11 +593,15 @@
             confirmDeleteAccountBtn: document.getElementById('confirm-delete-account-btn'),
             themeLightBtn: document.getElementById('theme-light-btn'),
             themeDarkBtn: document.getElementById('theme-dark-btn'),
+            toggleQaEnabledBtn: document.getElementById('toggle-qa-enabled-btn'),
+            toggleQaEnabledKnob: document.getElementById('toggle-qa-enabled-knob'),
             inspE1Slug: document.getElementById('insp-e1-slug'),
             inspE1Prompt: document.getElementById('insp-e1-prompt'),
+            resetE1PromptBtn: document.getElementById('reset-e1-prompt-btn'),
             saveE1PromptBtn: document.getElementById('save-e1-prompt-btn'),
             inspDevSlug: document.getElementById('insp-dev-slug'),
             inspDevPrompt: document.getElementById('insp-dev-prompt'),
+            resetDevPromptBtn: document.getElementById('reset-dev-prompt-btn'),
             saveDevPromptBtn: document.getElementById('save-dev-prompt-btn'),
             inspQaSlug: document.getElementById('insp-qa-slug'),
             inspQaPrompt: document.getElementById('insp-qa-prompt'),
@@ -627,6 +654,31 @@
 
         els.themeLightBtn.addEventListener('click', () => applyTheme('light'));
         els.themeDarkBtn.addEventListener('click', () => applyTheme('dark'));
+
+        function setQaAutoTune(enabled, persist = true) {
+            state.qaAutoTuneEnabled = Boolean(enabled);
+            els.toggleQaEnabledBtn.setAttribute('aria-checked', String(state.qaAutoTuneEnabled));
+            els.toggleQaEnabledBtn.classList.toggle('bg-emerald-500', state.qaAutoTuneEnabled);
+            els.toggleQaEnabledBtn.classList.toggle('bg-elevated', !state.qaAutoTuneEnabled);
+            els.toggleQaEnabledKnob.classList.toggle('translate-x-5', state.qaAutoTuneEnabled);
+            els.toggleQaEnabledKnob.classList.toggle('translate-x-0', !state.qaAutoTuneEnabled);
+
+            if (state.engines.qa.api && state.engines.qa.Slug) {
+                els.dotQa.className = state.qaAutoTuneEnabled
+                    ? 'w-1.5 h-1.5 rounded-full bg-emerald-500'
+                    : 'w-1.5 h-1.5 rounded-full bg-muted/40';
+            }
+
+            if (persist && state.user) {
+                setDoc(doc(db, 'artifacts', appId, 'users', state.user.uid, 'settings', 'preferences'), { qaAutoTuneEnabled: state.qaAutoTuneEnabled }, { merge: true }).catch(() => {});
+            }
+        }
+
+        els.toggleQaEnabledBtn.addEventListener('click', () => {
+            const next = !state.qaAutoTuneEnabled;
+            setQaAutoTune(next, true);
+            showToast(next ? 'QA Auto-Tuning enabled' : 'QA Auto-Tuning paused');
+        });
 
         function setExtendedMode(active) {
             state.extendedModeActive = active;
@@ -790,8 +842,10 @@
         function subscribeToPreferences() {
             if (!state.user) return;
             const unsub = onSnapshot(doc(db, 'artifacts', appId, 'users', state.user.uid, 'settings', 'preferences'), (snap) => {
-                if (snap.exists() && snap.data().theme) {
-                    applyTheme(snap.data().theme);
+                if (snap.exists()) {
+                    const prefs = snap.data();
+                    if (prefs.theme) applyTheme(prefs.theme);
+                    if (typeof prefs.qaAutoTuneEnabled === 'boolean') setQaAutoTune(prefs.qaAutoTuneEnabled, false);
                 }
             });
             state.unsubscribes.push(unsub);
@@ -807,7 +861,11 @@
                             Slug: d.Slug || d.slug || '',
                             Prompt: d.Prompt !== undefined ? d.Prompt : (d.prompt || '')
                         };
-                        dotEl.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+                        if (key === 'qa' && !state.qaAutoTuneEnabled) {
+                            dotEl.className = 'w-1.5 h-1.5 rounded-full bg-muted/40';
+                        } else {
+                            dotEl.className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+                        }
                         slugEl.textContent = state.engines[key].Slug || 'No model slug';
                         if (document.activeElement !== promptEl) {
                             promptEl.value = state.engines[key].Prompt;
@@ -971,20 +1029,7 @@
             lucide.createIcons();
         }
 
-        els.newProjectBtn.addEventListener('click', () => {
-            resetWorkspace();
-            els.chatInput.focus();
-        });
-
-        els.projectTitleInput.addEventListener('change', () => {
-            state.projectTitle = els.projectTitleInput.value.trim() || 'Untitled Project';
-            els.projectTitleInput.value = state.projectTitle;
-            if (state.currentProjectId || state.chatHistory.length > 0) {
-                saveCurrentProject();
-            }
-        });
-
-        // Manual Prompt Saves
+        // Manual Prompt Saves & Resets
         const savePrompt = async (docName, textarea) => {
             if (!state.user) return;
             try {
@@ -995,6 +1040,19 @@
             }
         };
 
+        const resetPromptToDefault = async (docName, textarea) => {
+            if (!state.user) return;
+            try {
+                textarea.value = '';
+                await setDoc(doc(db, 'Backend', docName), { Prompt: '' }, { merge: true });
+                showToast(`${docName} reverted to default`);
+            } catch (err) {
+                showToast(err.message, true);
+            }
+        };
+
+        els.resetE1PromptBtn.addEventListener('click', () => resetPromptToDefault('Engine1', els.inspE1Prompt));
+        els.resetDevPromptBtn.addEventListener('click', () => resetPromptToDefault('DevEngine', els.inspDevPrompt));
         els.saveE1PromptBtn.addEventListener('click', () => savePrompt('Engine1', els.inspE1Prompt));
         els.saveDevPromptBtn.addEventListener('click', () => savePrompt('DevEngine', els.inspDevPrompt));
         els.saveQaPromptBtn.addEventListener('click', () => savePrompt('QualityAssuranceEngine', els.inspQaPrompt));
@@ -1163,6 +1221,7 @@
             await saveCurrentProject(isFirstMessage ? userPrompt : null);
 
             const hasExistingCode = Boolean(state.latestCode && state.latestCode.trim().length > 0);
+            const totalSteps = state.qaAutoTuneEnabled ? 3 : 2;
             const patchInstructions = hasExistingCode ? `
 
 SURGICAL LINE-EDIT MODE (EXISTING CODE LOADED):
@@ -1176,7 +1235,7 @@ Include 2-3 unchanged context lines inside SEARCH so each match is unique. Only 
 
             try {
                 // 1. Engine1
-                setLoader(true, hasExistingCode ? 'Engine1 preparing line edits...' : 'Engine1 writing code...', '1 of 3');
+                setLoader(true, hasExistingCode ? 'Engine1 preparing line edits...' : 'Engine1 writing code...', `1 of ${totalSteps}`);
                 const e1System = (state.engines.engine1.Prompt.trim() ||
                     "You are Engine1. Write clean, complete, runnable code without placeholders.") + patchInstructions;
 
@@ -1214,7 +1273,7 @@ Include 2-3 unchanged context lines inside SEARCH so each match is unique. Only 
                 }
 
                 // 2. DevEngine (with surgical patch verification & Extended Mode fallback)
-                setLoader(true, 'DevEngine reviewing & verifying...', '2 of 3');
+                setLoader(true, 'DevEngine reviewing & verifying...', `2 of ${totalSteps}`);
                 const devBaseSystem = (state.engines.dev.Prompt.trim() ||
                     "You are DevEngine, a senior code reviewer and debugger. Inspect Engine1's changes against the user's request and fix any syntax errors, logic bugs, or broken UI.") + patchInstructions;
 
@@ -1273,7 +1332,7 @@ If Engine1's code is partly complete, truncated, has placeholders/breaks, or fai
 
                     while (attempts < 4 && isCodeIncomplete(stitchedCode, stitchedLang, attempts === 0 ? devRes.finishReason : 'stop')) {
                         attempts++;
-                        setLoader(true, `Extended Mode completing code (pass ${attempts})...`, '2 of 3');
+                        setLoader(true, `Extended Mode completing code (pass ${attempts})...`, `2 of ${totalSteps}`);
 
                         const tailContext = stitchedCode.slice(-3000);
                         const continuePrompt = `EXTENDED MODE CONTINUATION:
@@ -1300,7 +1359,7 @@ ${tailContext}`;
                     }
 
                     // Final DevEngine Re-Run Verification Pass
-                    setLoader(true, 'DevEngine verifying completed build...', '2 of 3');
+                    setLoader(true, 'DevEngine verifying completed build...', `2 of ${totalSteps}`);
                     const verifyPrompt = `EXTENDED MODE FINAL VERIFICATION:
 Original User Request:
 ${userPrompt}
@@ -1333,7 +1392,9 @@ Re-run a full check on this completed code:
                     devOutput = `${cleanSummary || 'Extended Mode completed and verified the full codebase.'}\n\n\`\`\`${stitchedLang}\n${stitchedCode}\n\`\`\``;
                 }
 
-                const cleanFinalChat = (devOutput || e1Output).replace(/\[VERIFIED_OK\]\s*/gi, '').trim();
+                const strippedDev = devOutput.replace(/\[VERIFIED_OK\]\s*/gi, '').trim();
+                const strippedE1 = e1Output.replace(/\[VERIFIED_OK\]\s*/gi, '').trim();
+                const cleanFinalChat = strippedDev || strippedE1 || (workingCode ? 'Code updated and verified.' : 'Done.');
                 state.chatHistory.push({ role: 'assistant', content: cleanFinalChat });
                 appendMessage('assistant', cleanFinalChat);
 
@@ -1343,9 +1404,11 @@ Re-run a full check on this completed code:
 
                 await saveCurrentProject();
 
-                // 3. QualityAssuranceEngine
-                setLoader(true, 'QA refining engine prompts...', '3 of 3');
-                await runQualityAssurance(userPrompt, e1Output, cleanFinalChat, e1System, devBaseSystem);
+                // 3. QualityAssuranceEngine (when enabled)
+                if (state.qaAutoTuneEnabled) {
+                    setLoader(true, 'QA refining engine prompts...', '3 of 3');
+                    await runQualityAssurance(userPrompt, e1Output, cleanFinalChat, e1System, devBaseSystem);
+                }
 
             } catch (err) {
                 appendMessage('error', err.message);
@@ -1411,18 +1474,34 @@ ${devOutput}`;
         }
 
         // ==================== UI HELPERS ====================
+        function formatChatMarkdown(rawText) {
+            // Convert raw SEARCH/REPLACE blocks into fenced diff blocks so '<' isn't parsed as hidden HTML
+            const formatted = String(rawText || '').replace(
+                /<<<<<<< SEARCH\r?\n([\s\S]*?)\r?\n=======\r?\n([\s\S]*?)\r?\n>>>>>>> REPLACE/g,
+                (_, search, replace) => {
+                    const delLines = search.split(/\r?\n/).map(l => `- ${l}`).join('\n');
+                    const addLines = replace.split(/\r?\n/).map(l => `+ ${l}`).join('\n');
+                    return `\n\`\`\`diff\n${delLines}\n${addLines}\n\`\`\`\n`;
+                }
+            );
+            return marked.parse(formatted);
+        }
+
         function appendMessage(role, content, shouldScroll = true) {
+            const safeContent = String(content || '').trim();
+            if (!safeContent) return;
+
             const div = document.createElement('div');
             if (role === 'user') {
                 div.className = 'flex justify-end';
-                div.innerHTML = `<div class="max-w-[85%] bg-accent text-accentText px-3.5 py-2.5 rounded-2xl rounded-tr-sm text-sm leading-relaxed">${escapeHtml(content).replace(/\n/g, '<br>')}</div>`;
+                div.innerHTML = `<div class="max-w-[85%] bg-accent text-accentText px-3.5 py-2.5 rounded-2xl rounded-tr-sm text-sm leading-relaxed">${escapeHtml(safeContent).replace(/\n/g, '<br>')}</div>`;
             } else if (role === 'assistant') {
                 div.className = 'bg-elevated/70 border border-line px-4 py-3 rounded-2xl rounded-tl-sm text-sm text-ink prose dark:prose-invert max-w-none overflow-hidden';
-                div.innerHTML = marked.parse(content);
+                div.innerHTML = formatChatMarkdown(safeContent);
                 div.querySelectorAll('pre code').forEach(b => hljs.highlightElement(b));
             } else {
                 div.className = 'p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs';
-                div.textContent = content;
+                div.textContent = safeContent;
             }
             els.chatMessages.appendChild(div);
             if (shouldScroll) els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
