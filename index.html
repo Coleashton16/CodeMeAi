@@ -1118,13 +1118,15 @@ Include 2-3 unchanged context lines inside SEARCH so each match is unique. Only 
                 const devBaseSystem = (state.engines.dev.Prompt.trim() ||
                     "You are DevEngine, a senior code reviewer and debugger. Inspect Engine1's changes against the user's request and fix any syntax errors, logic bugs, or broken UI.") + patchInstructions;
 
-                const devSystem = `${devBaseSystem}
+                const devSystem = hasExistingCode
+                    ? `${devBaseSystem}\n\nIMPORTANT: The user is editing an existing codebase. Review the resulting code below. NEVER complain that only a snippet was provided—the complete updated file is shown below. If everything works properly, reply with [VERIFIED_OK] and a brief confirmation. Only output SEARCH/REPLACE blocks if a bug needs fixing.`
+                    : `${devBaseSystem}
 
 EXTENDED MODE PROTOCOL:
 If Engine1's code is partly complete, truncated, has placeholders/breaks, or failed to cleanly apply edits on a large file, activate Extended Mode by including [EXTENDED_MODE] at the start of your response.`;
 
                 const devReviewPrompt = hasExistingCode
-                    ? `Original User Request:\n${userPrompt}\n\nBase Code Before Edit:\n\`\`\`${workingLang}\n${state.latestCode}\n\`\`\`\n\nEngine1 Proposed Edits:\n${e1Output}\n\nVerify Engine1's SEARCH/REPLACE edits. If Engine1's edits are clean and accurate, either confirm with [VERIFIED_OK] or output refined SEARCH/REPLACE blocks to fix any bugs or missed lines.`
+                    ? `Original User Request:\n${userPrompt}\n\nEngine1 Response:\n${e1Output}\n\nComplete Resulting Code After Engine1 Edit (${workingLang}):\n\`\`\`${workingLang}\n${workingCode}\n\`\`\`\n\nVerify this complete resulting code. If valid and accurate, respond with [VERIFIED_OK] followed by a short summary. If a fix is needed, output SEARCH/REPLACE blocks.`
                     : `Original User Request:\n${userPrompt}\n\nEngine1 Output:\n${e1Output}\n\nInspect the code for bugs, breaks, or incomplete sections. Activate [EXTENDED_MODE] if the code is partly complete or large, fill in all gaps, verify against the original prompt, and output the complete working code block.`;
 
                 let devRes = await callEngine(state.engines.dev, [
@@ -1136,19 +1138,18 @@ If Engine1's code is partly complete, truncated, has placeholders/breaks, or fai
                 // Apply DevEngine SEARCH/REPLACE patches if returned
                 const devPatches = hasExistingCode ? parseSearchReplaceBlocks(devOutput) : [];
                 if (devPatches.length > 0) {
-                    const baseForDev = e1Patches.length > 0 ? state.latestCode : workingCode;
-                    const { updated, appliedCount } = applySearchReplaceBlocks(baseForDev, devPatches);
+                    const { updated, appliedCount } = applySearchReplaceBlocks(workingCode, devPatches);
                     if (appliedCount > 0) {
                         workingCode = updated;
                         setCodeOutput(workingCode, workingLang, true);
                     }
                 } else {
                     const devFull = extractCode(devOutput);
-                    if (devFull) {
+                    if (devFull && (!hasExistingCode || devFull.code.length >= workingCode.length * 0.5)) {
                         workingCode = devFull.code;
                         workingLang = devFull.lang;
                         setCodeOutput(workingCode, workingLang, true);
-                    } else if (e1Patches.length > 0) {
+                    } else if (hasExistingCode && workingCode) {
                         setCodeOutput(workingCode, workingLang, true);
                     }
                 }
@@ -1157,17 +1158,17 @@ If Engine1's code is partly complete, truncated, has placeholders/breaks, or fai
                 let currentExtracted = extractCode(devOutput) || e1Extracted;
                 const e1WasIncomplete = !hasExistingCode && e1Extracted ? isCodeIncomplete(e1Extracted.code, e1Extracted.lang, e1Res.finishReason) : false;
                 const devWasIncomplete = !hasExistingCode && currentExtracted ? isCodeIncomplete(currentExtracted.code, currentExtracted.lang, devRes.finishReason) : false;
-                const triggeredExtended = /\[EXTENDED_MODE\]/i.test(devRes.content) || e1WasIncomplete || devWasIncomplete;
+                const triggeredExtended = !hasExistingCode && (/\[EXTENDED_MODE\]/i.test(devRes.content) || e1WasIncomplete || devWasIncomplete);
 
-                if (triggeredExtended) {
+                if (triggeredExtended && currentExtracted && currentExtracted.code) {
                     if (!state.extendedModeActive) {
                         setExtendedMode(true);
                         showToast('Extended Mode turned on');
                     }
 
                     // Stitch/Continue Loop: if the code block was cut off or left incomplete, continue from the exact tail
-                    let stitchedCode = currentExtracted ? currentExtracted.code : '';
-                    let stitchedLang = currentExtracted ? currentExtracted.lang : 'html';
+                    let stitchedCode = currentExtracted.code;
+                    let stitchedLang = currentExtracted.lang || 'html';
                     let attempts = 0;
 
                     while (attempts < 4 && isCodeIncomplete(stitchedCode, stitchedLang, attempts === 0 ? devRes.finishReason : 'stop')) {
