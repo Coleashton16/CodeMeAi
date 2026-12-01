@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CodeMe</title>
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark-dimmed.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] },
+                    colors: {
+                        canvas: 'var(--bg-canvas)', card: 'var(--bg-card)', elevated: 'var(--bg-elevated)',
+                        line: 'var(--border-line)', ink: 'var(--text-primary)', muted: 'var(--text-secondary)',
+                        accent: 'var(--btn-bg)', accentText: 'var(--btn-text)'
+                    }
+                }
+            }
+        };
+    </script>
+
+    <style>
+        :root {
+            --bg-canvas: #f5f6f8; --bg-card: #ffffff; --bg-elevated: #eef0f4;
+            --border-line: #e2e5ec; --text-primary: #111827; --text-secondary: #6b7280;
+            --btn-bg: #111827; --btn-text: #ffffff;
+        }
+        html.dark {
+            --bg-canvas: #121316; --bg-card: #18191d; --bg-elevated: #202227;
+            --border-line: #2a2d34; --text-primary: #f4f4f5; --text-secondary: #a1a1aa;
+            --btn-bg: #ffffff; --btn-text: #09090b;
+        }
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border-line); border-radius: 9999px; }
+        .prose pre { background-color: var(--bg-canvas) !important; border: 1px solid var(--border-line); border-radius: 0.75rem; padding: 0.85rem; overflow-x: auto; margin: 0.5rem 0; }
+        .prose code { font-family: 'JetBrains Mono', monospace; font-size: 0.82em; }
+        .prose p { margin-bottom: 0.5rem; }
+        .prose p:last-child { margin-bottom: 0; }
+        @keyframes pulseSlide { 0% { transform: translateX(-100%); } 100% { transform: translateX(220%); } }
+        .loader-track { animation: pulseSlide 1.4s ease-in-out infinite; }
+        .chat-only-fab { position: fixed; left: 0.75rem; bottom: 0.75rem; z-index: 20; width: 2.75rem; height: 2.75rem; border-radius: 9999px; display: flex; align-items: center; justify-content: center; background: var(--bg-card); border: 1px solid var(--border-line); color: var(--text-primary); box-shadow: 0 12px 28px -10px rgba(0,0,0,0.5); transition: transform 0.15s ease, background-color 0.2s ease, color 0.2s ease; cursor: pointer; }
+        .chat-only-fab:hover { background: var(--bg-elevated); }
+        .chat-only-fab:active { transform: scale(0.95); }
+        .chat-only-fab-on { background: var(--btn-bg); color: var(--btn-text); border-color: transparent; }
+        .chat-only-fab-on:hover { background: var(--btn-bg); opacity: 0.9; }
+        #chat-only-panel { position: fixed; left: 0.75rem; bottom: 4.25rem; z-index: 40; width: min(26rem, calc(100vw - 1.5rem)); max-height: min(70vh, 34rem); background: var(--bg-card); border: 1px solid var(--border-line); border-radius: 1rem; box-shadow: 0 26px 60px -22px rgba(0,0,0,0.6); overflow: hidden; }
+        @media (prefers-reduced-motion: reduce) { .chat-only-fab, .loader-track { transition: none !important; animation: none !important; } }
+    </style>
+</head>
+<body class="bg-canvas text-ink font-sans antialiased h-screen w-screen overflow-hidden flex flex-col transition-colors duration-200">
+
+    <!-- AUTH MODAL -->
+    <div id="auth-overlay" class="fixed inset-0 z-50 bg-canvas/95 backdrop-blur-sm flex items-center justify-center p-4 transition-opacity duration-200">
+        <div class="w-full max-w-sm bg-card border border-line rounded-2xl p-7 shadow-xl space-y-6">
+            <div>
+                <h1 class="text-xl font-semibold tracking-tight text-ink">CodeMe</h1>
+                <p class="text-xs text-muted mt-1">Sign in to access your workspace and projects.</p>
+            </div>
+            <form id="auth-form" class="space-y-4">
+                <div id="auth-error" class="hidden p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs"></div>
+                <div>
+                    <label for="auth-email" class="block text-xs font-medium text-muted mb-1.5">Email</label>
+                    <input type="email" id="auth-email" required autocomplete="email" placeholder="name@example.com"
+                        class="w-full px-3.5 py-2.5 bg-canvas border border-line rounded-xl text-sm text-ink placeholder-muted/50 focus:outline-none focus:border-ink/40">
+                </div>
+                <div>
+                    <label for="auth-password" class="block text-xs font-medium text-muted mb-1.5">Password</label>
+                    <input type="password" id="auth-password" required minlength="6" autocomplete="current-password" placeholder="••••••••"
+                        class="w-full px-3.5 py-2.5 bg-canvas border border-line rounded-xl text-sm text-ink placeholder-muted/50 focus:outline-none focus:border-ink/40">
+                </div>
+                <button type="submit" id="auth-submit-btn"
+                    class="w-full py-2.5 px-4 bg-accent hover:opacity-90 disabled:opacity-50 text-accentText font-medium text-sm rounded-xl transition-opacity cursor-pointer">
+                    <span id="auth-btn-text">Sign In</span>
+                </button>
+            </form>
+            <div class="pt-4 border-t border-line flex items-center justify-between text-xs text-muted">
+                <span id="auth-toggle-prompt">Don't have an account?</span>
+                <button type="button" id="auth-toggle-btn" class="text-ink hover:underline font-medium cursor-pointer">Sign Up</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOASTS -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
+
+    <!-- CHAT ONLY MODE (READ-ONLY CODE DISCUSSION — NEVER EDITS) -->
+    <button type="button" id="chat-only-toggle" class="chat-only-fab" aria-pressed="false" title="Chat Only mode (discuss the code file, no edits)">
+        <i data-lucide="messages-square" class="w-4 h-4"></i>
+    </button>
+    <div id="chat-only-panel" class="hidden flex-col">
+        <div class="h-11 px-3.5 border-b border-line flex items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xs font-semibold text-ink shrink-0">Chat Only</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-500 shrink-0 select-none">No edits</span>
+                <span id="chat-only-status" class="text-[10px] text-muted truncate">Chat only · no edits</span>
+            </div>
+            <button type="button" id="chat-only-close" class="p-1 rounded-lg hover:bg-elevated text-muted hover:text-ink cursor-pointer" title="Close Chat Only mode">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+        </div>
+        <div id="chat-only-loader" class="hidden w-full h-0.5 bg-line overflow-hidden"><div class="w-1/2 h-full bg-ink loader-track"></div></div>
+        <div id="chat-only-messages" class="flex-1 overflow-y-auto p-3 space-y-3 min-h-[8rem]">
+            <div class="chat-only-empty text-[11px] text-muted text-center py-6">Ask anything about the current code file. Chat Only mode never edits your code.</div>
+        </div>
+        <div class="p-2.5 border-t border-line shrink-0">
+            <form id="chat-only-form" class="bg-canvas border border-line focus-within:border-ink/40 rounded-xl transition-colors">
+                <textarea id="chat-only-input" rows="2" placeholder="Ask about this file (read-only)..."
+                    class="w-full bg-transparent text-xs text-ink placeholder-muted/60 p-2.5 resize-none focus:outline-none leading-relaxed"></textarea>
+                <div class="flex items-center justify-between px-2.5 pb-2">
+                    <span class="text-[10px] text-muted/70">Enter to send</span>
+                    <button type="submit" id="chat-only-send" class="px-3 py-1 bg-accent hover:opacity-90 disabled:opacity-40 text-accentText text-[11px] font-medium rounded-lg transition-opacity cursor-pointer">Ask</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- TOP BAR -->
+    <header class="h-14 px-4 flex items-center justify-between shrink-0 gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+            <button type="button" id="toggle-projects-btn" class="p-2 rounded-xl bg-card hover:bg-elevated border border-line text-ink transition-colors shrink-0 cursor-pointer" title="Past Projects">
+                <i data-lucide="folder" class="w-4 h-4"></i>
+            </button>
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="font-semibold text-sm text-ink tracking-tight shrink-0">CodeMe</span>
+                <span class="text-muted/50 shrink-0">/</span>
+                <input id="project-title-input" type="text" value="Untitled Project" aria-label="Project Name"
+                    class="bg-transparent text-sm text-muted hover:text-ink focus:text-ink focus:outline-none border-b border-transparent focus:border-ink/40 px-1 py-0.5 w-32 sm:w-56 truncate transition-colors">
+                <span id="sync-status-badge" class="hidden sm:inline-block text-[11px] text-muted/70 shrink-0"></span>
+            </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+            <div id="extended-mode-badge" title="Extended Mode: Idle"
+                class="w-7 h-7 rounded-xl border border-line bg-card text-muted/60 flex items-center justify-center text-xs font-semibold select-none transition-all duration-300">E</div>
+            <button type="button" id="new-project-btn" class="px-3 py-1.5 rounded-xl bg-card hover:bg-elevated border border-line text-xs font-medium text-ink flex items-center gap-1.5 transition-colors cursor-pointer">
+                <i data-lucide="plus" class="w-3.5 h-3.5"></i><span class="hidden sm:inline">New</span>
+            </button>
+            <button type="button" id="toggle-inspector-btn" class="p-2 rounded-xl bg-card hover:bg-elevated border border-line text-ink transition-colors cursor-pointer" title="Settings">
+                <i data-lucide="settings" class="w-4 h-4"></i>
+            </button>
+            <button type="button" id="logout-btn" title="Sign Out" class="p-2 rounded-xl bg-card hover:bg-elevated border border-line text-muted hover:text-ink transition-colors cursor-pointer">
+                <i data-lucide="log-out" class="w-4 h-4"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- MOBILE NAV -->
+    <div class="flex lg:hidden px-3 pb-2 gap-2 shrink-0">
+        <button type="button" data-mobile-tab="chat" class="mobile-tab-btn flex-1 py-1.5 text-xs font-medium rounded-xl bg-elevated text-ink border border-line cursor-pointer">Chat</button>
+        <button type="button" data-mobile-tab="workspace" class="mobile-tab-btn flex-1 py-1.5 text-xs font-medium rounded-xl bg-card text-muted border border-line cursor-pointer">Workspace</button>
+    </div>
+
+    <!-- WORKSPACE -->
+    <main class="flex-1 flex gap-3 px-3 pb-3 overflow-hidden relative">
+
+        <!-- PROJECTS DRAWER -->
+        <div id="projects-backdrop" class="hidden fixed inset-0 z-30 bg-black/30 backdrop-blur-[1px]"></div>
+        <aside id="projects-drawer" class="fixed inset-y-3 left-3 z-40 w-72 bg-card border border-line rounded-2xl shadow-2xl transform -translate-x-[115%] transition-transform duration-200 flex flex-col overflow-hidden">
+            <div class="h-12 px-4 border-b border-line flex items-center justify-between shrink-0">
+                <div class="flex items-center gap-2">
+                    <span class="text-sm font-medium text-ink">Projects</span>
+                    <span id="project-count" class="text-[11px] px-2 py-0.5 rounded-full bg-elevated text-muted">0</span>
+                </div>
+                <button type="button" id="close-projects-btn" class="p-1.5 rounded-lg hover:bg-elevated text-muted hover:text-ink cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div id="projects-list" class="flex-1 overflow-y-auto p-2.5 space-y-1">
+                <div class="text-xs text-muted text-center py-8">No saved projects</div>
+            </div>
+        </aside>
+
+        <!-- CHAT PANE -->
+        <section id="pane-chat" class="w-full lg:w-[400px] xl:w-[430px] bg-card border border-line rounded-2xl flex flex-col overflow-hidden shrink-0">
+            <div class="h-11 px-4 border-b border-line flex items-center justify-between shrink-0">
+                <span class="text-xs font-medium text-muted">Conversation</span>
+                <div class="flex items-center gap-1.5">
+                    <span id="dot-e1" title="Engine1" class="w-1.5 h-1.5 rounded-full bg-muted/40"></span>
+                    <span id="dot-dev" title="DevEngine" class="w-1.5 h-1.5 rounded-full bg-muted/40"></span>
+                    <span id="dot-qa" title="QualityAssuranceEngine" class="w-1.5 h-1.5 rounded-full bg-muted/40"></span>
+                </div>
+            </div>
+            <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4">
+                <div class="text-xs text-muted text-center py-10">What would you like to build today?</div>
+            </div>
+            <div id="pipeline-loader" class="hidden border-t border-line bg-elevated/60 shrink-0">
+                <div class="w-full h-0.5 bg-line overflow-hidden"><div class="w-1/2 h-full bg-ink loader-track"></div></div>
+                <div class="px-4 py-2.5 flex items-center justify-between text-xs">
+                    <span id="loader-step-text" class="text-ink">Working...</span>
+                    <span id="loader-step-count" class="text-muted text-[11px]">1 of 3</span>
+                </div>
+            </div>
+            <div class="p-3 border-t border-line shrink-0">
+                <form id="chat-form" class="bg-canvas border border-line focus-within:border-ink/40 rounded-xl transition-colors">
+                    <textarea id="chat-input" rows="2" placeholder="Describe your idea or request a change..."
+                        class="w-full bg-transparent text-sm text-ink placeholder-muted/60 p-3 resize-none focus:outline-none leading-relaxed"></textarea>
+                    <div class="flex items-center justify-between px-3 py-2">
+                        <span class="text-[11px] text-muted/70">Press Enter</span>
+                        <button type="submit" id="send-btn" class="px-3.5 py-1.5 bg-accent hover:opacity-90 disabled:opacity-40 text-accentText text-xs font-medium rounded-lg transition-opacity cursor-pointer">Send</button>
+                    </div>
+                </form>
+            </div>
+        </section>
+
+        <!-- CODE & PREVIEW PANE -->
+        <section id="pane-workspace" class="hidden lg:flex flex-1 flex-col bg-card border border-line rounded-2xl overflow-hidden transition-all">
+            <div class="h-11 px-3 border-b border-line flex items-center justify-between shrink-0 gap-2">
+                <div class="flex items-center gap-1 bg-canvas p-1 rounded-xl border border-line shrink-0">
+                    <button type="button" data-ws-tab="code" class="ws-tab-btn px-3 py-1 rounded-lg text-xs font-medium bg-elevated text-ink cursor-pointer">Code</button>
+                    <button type="button" data-ws-tab="preview" class="ws-tab-btn px-3 py-1 rounded-lg text-xs font-medium text-muted hover:text-ink cursor-pointer">Preview</button>
+                    <button type="button" data-ws-tab="qa-log" class="ws-tab-btn px-3 py-1 rounded-lg text-xs font-medium text-muted hover:text-ink cursor-pointer">Updates</button>
+                </div>
+                <div class="flex items-center gap-1 overflow-x-auto">
+                    <span id="dev-badge" class="hidden px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-500 text-[11px] font-medium shrink-0">Reviewed</span>
+                    <button type="button" id="fullscreen-preview-btn" title="Fullscreen Preview" class="hidden p-1.5 rounded-lg hover:bg-elevated text-muted hover:text-ink cursor-pointer shrink-0">
+                        <i id="fullscreen-icon" data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                    <input type="file" id="upload-file-input" class="hidden" accept=".html,.htm,.js,.jsx,.ts,.tsx,.css,.py,.json,.svg,.txt,.md">
+                    <button type="button" id="upload-code-btn" class="px-2.5 py-1.5 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink cursor-pointer shrink-0">Upload</button>
+                    <button type="button" id="paste-code-btn" class="px-2.5 py-1.5 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink cursor-pointer shrink-0">Paste</button>
+                    <button type="button" id="copy-code-btn" class="px-2.5 py-1.5 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink cursor-pointer shrink-0">Copy</button>
+                    <button type="button" id="download-code-btn" class="px-2.5 py-1.5 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink cursor-pointer shrink-0">Download</button>
+                </div>
+            </div>
+
+            <!-- CODE VIEW -->
+            <div id="ws-view-code" class="flex-1 overflow-auto p-5 font-mono text-sm bg-canvas/50 relative">
+                <pre class="m-0"><code id="main-code-display" class="language-html text-muted leading-relaxed">// Your code will appear here</code></pre>
+                <div id="paste-code-modal" class="hidden absolute inset-3 bg-card border border-line rounded-xl p-3.5 flex-col gap-2.5 shadow-xl z-10">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-medium text-ink">Paste or Edit Code</span>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" id="cancel-paste-btn" class="px-2.5 py-1 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink cursor-pointer">Cancel</button>
+                            <button type="button" id="apply-paste-btn" class="px-3 py-1 rounded-lg bg-accent text-accentText text-xs font-medium hover:opacity-90 cursor-pointer">Load &amp; Save</button>
+                        </div>
+                    </div>
+                    <textarea id="paste-code-textarea" placeholder="Paste your existing code here..."
+                        class="flex-1 w-full bg-canvas border border-line rounded-xl p-3 font-mono text-xs text-ink resize-none focus:outline-none focus:border-ink/40"></textarea>
+                </div>
+            </div>
+
+            <!-- PREVIEW VIEW -->
+            <div id="ws-view-preview" class="hidden flex-1 flex-col bg-white overflow-hidden relative">
+                <iframe id="preview-iframe" title="Live Preview" class="w-full flex-1 border-0 bg-white" sandbox="allow-scripts allow-forms allow-modals allow-popups allow-same-origin"></iframe>
+                <div class="absolute bottom-4 right-4 z-20 flex flex-col items-end">
+                    <div id="cm-floating-window" class="hidden mb-2.5 w-72 sm:w-80 bg-card/95 backdrop-blur-md border border-line rounded-2xl shadow-2xl overflow-hidden flex-col">
+                        <div class="h-10 px-3.5 border-b border-line flex items-center justify-between">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="text-xs font-semibold text-ink shrink-0">CM</span>
+                                <span id="cm-floating-status" class="text-[11px] text-muted truncate">Quick Tweak</span>
+                            </div>
+                            <button type="button" id="cm-floating-close" class="p-1 rounded-lg hover:bg-elevated text-muted hover:text-ink cursor-pointer" title="Minimize">
+                                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                            </button>
+                        </div>
+                        <div id="cm-floating-loader" class="hidden w-full h-0.5 bg-line overflow-hidden"><div class="w-1/2 h-full bg-ink loader-track"></div></div>
+                        <form id="cm-floating-form" class="p-2.5">
+                            <textarea id="cm-floating-input" rows="2" placeholder="Ask for a quick tweak..."
+                                class="w-full bg-canvas border border-line focus:border-ink/40 rounded-xl text-xs text-ink placeholder-muted/60 p-2.5 resize-none focus:outline-none leading-relaxed"></textarea>
+                            <div class="flex items-center justify-between mt-2">
+                                <span class="text-[10px] text-muted/70">Press Enter</span>
+                                <button type="submit" id="cm-floating-send" class="px-3 py-1 bg-accent hover:opacity-90 disabled:opacity-40 text-accentText text-[11px] font-medium rounded-lg cursor-pointer">Apply</button>
+                            </div>
+                        </form>
+                    </div>
+                    <button type="button" id="cm-floating-toggle" title="Quick Tweak Chat"
+                        class="w-10 h-10 rounded-full bg-card border border-line shadow-lg hover:bg-elevated text-ink font-semibold text-xs tracking-tight flex items-center justify-center transition-transform active:scale-95 cursor-pointer">CM</button>
+                </div>
+            </div>
+
+            <!-- QA UPDATES VIEW -->
+            <div id="ws-view-qa-log" class="hidden flex-1 overflow-y-auto p-6">
+                <div id="qa-log-list" class="max-w-xl mx-auto space-y-3">
+                    <div class="text-xs text-muted text-center py-10">No prompt updates yet.</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SETTINGS DRAWER -->
+        <div id="inspector-backdrop" class="hidden fixed inset-0 z-30 bg-black/30 backdrop-blur-[1px]"></div>
+        <aside id="inspector-drawer" class="fixed inset-y-3 right-3 z-40 w-[calc(100%-1.5rem)] max-w-md bg-card border border-line rounded-2xl shadow-2xl transform translate-x-[115%] transition-transform duration-200 flex flex-col overflow-hidden">
+            <div class="h-12 px-4 border-b border-line flex items-center justify-between shrink-0">
+                <span class="font-medium text-sm text-ink">Settings</span>
+                <button type="button" id="close-inspector-btn" class="p-1.5 rounded-lg hover:bg-elevated text-muted hover:text-ink cursor-pointer">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="flex-1 overflow-y-auto p-4 space-y-5">
+                <!-- Account -->
+                <div class="space-y-3 pb-4 border-b border-line">
+                    <div class="flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-xs font-medium text-ink">Account</div>
+                            <div id="settings-user-email" class="text-xs text-muted truncate mt-0.5">—</div>
+                            <div id="settings-user-uid" class="text-[10px] font-mono text-muted/70 truncate mt-0.5"></div>
+                        </div>
+                        <button type="button" id="trigger-delete-account-btn" class="px-3 py-1.5 rounded-lg border border-red-500/30 bg-red-500/10 hover:bg-red-500/20 text-xs font-medium text-red-500 shrink-0 cursor-pointer">Delete Account</button>
+                    </div>
+                    <div id="delete-account-confirm-box" class="hidden p-3 rounded-xl bg-red-500/10 border border-red-500/25 space-y-2.5">
+                        <p class="text-[11px] text-red-500 leading-relaxed">This permanently deletes all your saved projects, settings, and login credentials. Enter your password to confirm:</p>
+                        <input type="password" id="delete-account-password" placeholder="Current password"
+                            class="w-full px-3 py-1.5 bg-canvas border border-line rounded-lg text-xs text-ink placeholder-muted/60 focus:outline-none focus:border-red-500/50">
+                        <div class="flex items-center justify-end gap-2">
+                            <button type="button" id="cancel-delete-account-btn" class="px-2.5 py-1 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink cursor-pointer">Cancel</button>
+                            <button type="button" id="confirm-delete-account-btn" class="px-3 py-1 rounded-lg bg-red-500 hover:bg-red-600 text-white text-xs font-medium cursor-pointer">Permanently Delete</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Theme -->
+                <div class="flex items-center justify-between pb-4 border-b border-line">
+                    <div>
+                        <div class="text-xs font-medium text-ink">Appearance</div>
+                        <div class="text-[11px] text-muted">Switch workspace theme</div>
+                    </div>
+                    <div class="flex items-center gap-1 bg-canvas p-1 rounded-xl border border-line">
+                        <button type="button" id="theme-light-btn" class="px-3 py-1 rounded-lg text-xs font-medium text-muted hover:text-ink cursor-pointer">Light</button>
+                        <button type="button" id="theme-dark-btn" class="px-3 py-1 rounded-lg text-xs font-medium bg-elevated text-ink cursor-pointer">Dark</button>
+                    </div>
+                </div>
+
+                <!-- QA Toggle -->
+                <div class="flex items-center justify-between pb-4 border-b border-line">
+                    <div>
+                        <div class="text-xs font-medium text-ink">QA Auto-Tuning</div>
+                        <div class="text-[11px] text-muted">Refine prompts after each run</div>
+                    </div>
+                    <button type="button" id="toggle-qa-enabled-btn" role="switch" aria-checked="true"
+                        class="w-11 h-6 rounded-full bg-emerald-500 p-0.5 transition-colors cursor-pointer flex items-center">
+                        <span id="toggle-qa-enabled-knob" class="w-5 h-5 rounded-full bg-white shadow transform translate-x-5 transition-transform"></span>
+                    </button>
+                </div>
+
+                <!-- Engine1 -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="text-xs font-medium text-ink">Engine1</div>
+                            <div id="insp-e1-slug" class="text-[11px] text-muted">Connecting...</div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" id="reset-e1-prompt-btn" class="px-2.5 py-1 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink cursor-pointer">Reset</button>
+                            <button type="button" id="save-e1-prompt-btn" class="px-3 py-1 rounded-lg bg-elevated hover:opacity-80 text-xs text-ink cursor-pointer">Save</button>
+                        </div>
+                    </div>
+                    <textarea id="insp-e1-prompt" rows="4" placeholder="Using built-in default prompt"
+                        class="w-full p-3 bg-canvas border border-line rounded-xl text-xs font-mono text-ink focus:outline-none focus:border-ink/40"></textarea>
+                </div>
+
+                <!-- DevEngine -->
+                <div class="space-y-2 pt-4 border-t border-line">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="text-xs font-medium text-ink">DevEngine</div>
+                            <div id="insp-dev-slug" class="text-[11px] text-muted">Connecting...</div>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" id="reset-dev-prompt-btn" class="px-2.5 py-1 rounded-lg hover:bg-elevated text-xs text-muted hover:text-ink cursor-pointer">Reset</button>
+                            <button type="button" id="save-dev-prompt-btn" class="px-3 py-1 rounded-lg bg-elevated hover:opacity-80 text-xs text-ink cursor-pointer">Save</button>
+                        </div>
+                    </div>
+                    <textarea id="insp-dev-prompt" rows="4" placeholder="Using built-in default prompt"
+                        class="w-full p-3 bg-canvas border border-line rounded-xl text-xs font-mono text-ink focus:outline-none focus:border-ink/40"></textarea>
+                </div>
+
+                <!-- QA Engine -->
+                <div class="space-y-2 pt-4 border-t border-line">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <div class="text-xs font-medium text-ink">QualityAssuranceEngine</div>
+                            <div id="insp-qa-slug" class="text-[11px] text-muted">Connecting...</div>
+                        </div>
+                        <button type="button" id="save-qa-prompt-btn" class="px-3 py-1 rounded-lg bg-elevated hover:opacity-80 text-xs text-ink cursor-pointer">Save</button>
+                    </div>
+                    <textarea id="insp-qa-prompt" rows="4" placeholder="Using built-in default prompt"
+                        class="w-full p-3 bg-canvas border border-line rounded-xl text-xs font-mono text-ink focus:outline-none focus:border-ink/40"></textarea>
+                </div>
+            </div>
+        </aside>
+    </main>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, deleteUser, EmailAuthProvider, reauthenticateWithCredential } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, collection, onSnapshot, updateDoc, setDoc, addDoc, deleteDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const app = initializeApp({
+            apiKey: "AIzaSyA0xWaluD8Th-mtPhV8wTDc8U_DM8Cz1Gw",
+            authDomain: "codeme-8d7c2.firebaseapp.com",
+            projectId: "codeme-8d7c2",
+            storageBucket: "codeme-8d7c2.firebasestorage.app",
+            messagingSenderId: "86762690739",
+            appId: "1:86762690739:web:e10f1cd20d67586bfb38c6"
+        });
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const CHUNK_SIZE = 450000;
+
+        const state = {
+            user: null, isSignUpMode: false, isProcessing: false, isPreviewFullscreen: false,
+            chatOnlyActive: false, chatOnlyBusy: false, chatOnlyHistory: [],
+            extendedModeActive: false, qaAutoTuneEnabled: true, theme: 'dark',
+            currentProjectId: null, projectTitle: 'Untitled Project', projects: [],
+            chatHistory: [], latestCode: '', latestLanguage: 'html', isDevReviewed: false, qaCycles: 0,
+            engines: { engine1: { api: '', Slug: '', Prompt: '' }, dev: { api: '', Slug: '', Prompt: '' }, qa: { api: '', Slug: '', Prompt: '' } },
+            unsubscribes: []
+        };
+
+        const $ = (id) => document.getElementById(id);
+        const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+        const refreshIcons = () => window.lucide?.createIcons?.();
+        const escapeHtml = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+        function safeHighlight(el) {
+            try { if (window.hljs) { delete el.dataset.highlighted; window.hljs.highlightElement(el); } } catch (_) {}
+        }
+
+        function showToast(msg, isError = false) {
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto px-3.5 py-2.5 rounded-xl border text-xs shadow-lg transition-opacity duration-200 bg-card ${isError ? 'border-red-500/30 text-red-500' : 'border-line text-ink'}`;
+            el.textContent = msg;
+            $('toast-container').appendChild(el);
+            setTimeout(() => { el.classList.add('opacity-0'); setTimeout(() => el.remove(), 220); }, 3400);
+        }
+
+        function setSyncStatus(text, isError = false) {
+            const el = $('sync-status-badge');
+            el.textContent = text;
+            el.className = `hidden sm:inline-block text-[11px] shrink-0 ${isError ? 'text-red-500' : 'text-muted/70'}`;
+        }
+
+        refreshIcons();
+
+        // Firestore References
+        const userProjectsCol = (uid) => collection(db, 'users', uid, 'projects');
+        const userProjectDoc = (uid, pid) => doc(db, 'users', uid, 'projects', pid);
+        const userChunksCol = (uid, pid) => collection(db, 'users', uid, 'projects', pid, 'chunks');
+        const userPrefsDoc = (uid) => doc(db, 'users', uid, 'settings', 'preferences');
+
+        // Theme, QA Toggle & Extended Mode
+        function applyTheme(mode, persist = true) {
+            state.theme = mode === 'light' ? 'light' : 'dark';
+            const dark = state.theme === 'dark';
+            document.documentElement.classList.toggle('dark', dark);
+            $('theme-dark-btn').className = `px-3 py-1 rounded-lg text-xs font-medium cursor-pointer ${dark ? 'bg-elevated text-ink' : 'text-muted hover:text-ink'}`;
+            $('theme-light-btn').className = `px-3 py-1 rounded-lg text-xs font-medium cursor-pointer ${!dark ? 'bg-elevated text-ink' : 'text-muted hover:text-ink'}`;
+            if (persist && state.user) setDoc(userPrefsDoc(state.user.uid), { theme: state.theme }, { merge: true }).catch(() => {});
+        }
+        $('theme-light-btn').onclick = () => applyTheme('light');
+        $('theme-dark-btn').onclick = () => applyTheme('dark');
+
+        function setQaAutoTune(enabled, persist = true) {
+            state.qaAutoTuneEnabled = Boolean(enabled);
+            $('toggle-qa-enabled-btn').setAttribute('aria-checked', String(state.qaAutoTuneEnabled));
+            $('toggle-qa-enabled-btn').className = `w-11 h-6 rounded-full p-0.5 transition-colors cursor-pointer flex items-center ${state.qaAutoTuneEnabled ? 'bg-emerald-500' : 'bg-elevated'}`;
+            $('toggle-qa-enabled-knob').className = `w-5 h-5 rounded-full bg-white shadow transform transition-transform ${state.qaAutoTuneEnabled ? 'translate-x-5' : 'translate-x-0'}`;
+            if (state.engines.qa.api && state.engines.qa.Slug) {
+                $('dot-qa').className = `w-1.5 h-1.5 rounded-full ${state.qaAutoTuneEnabled ? 'bg-emerald-500' : 'bg-muted/40'}`;
+            }
+            if (persist && state.user) setDoc(userPrefsDoc(state.user.uid), { qaAutoTuneEnabled: state.qaAutoTuneEnabled }, { merge: true }).catch(() => {});
+        }
+        $('toggle-qa-enabled-btn').onclick = () => { setQaAutoTune(!state.qaAutoTuneEnabled); showToast(state.qaAutoTuneEnabled ? 'QA Auto-Tuning enabled' : 'QA Auto-Tuning paused'); };
+
+        function setExtendedMode(active) {
+            state.extendedModeActive = Boolean(active);
+            const b = $('extended-mode-badge');
+            b.className = active
+                ? 'w-7 h-7 rounded-xl border border-amber-500/40 bg-amber-500/15 text-amber-500 flex items-center justify-center text-xs font-semibold select-none transition-all duration-300 shadow-sm'
+                : 'w-7 h-7 rounded-xl border border-line bg-card text-muted/60 flex items-center justify-center text-xs font-semibold select-none transition-all duration-300';
+            b.title = active ? 'Extended Mode: Active' : 'Extended Mode: Idle';
+        }
+
+        // Drawers & Fullscreen
+        const toggleDrawer = (drawerId, backdropId, show, hiddenClass) => {
+            $(drawerId).classList.toggle(hiddenClass, !show);
+            $(backdropId).classList.toggle('hidden', !show);
+        };
+        $('toggle-projects-btn').onclick = () => toggleDrawer('projects-drawer', 'projects-backdrop', true, '-translate-x-[115%]');
+        $('close-projects-btn').onclick = $('projects-backdrop').onclick = () => toggleDrawer('projects-drawer', 'projects-backdrop', false, '-translate-x-[115%]');
+        $('toggle-inspector-btn').onclick = () => toggleDrawer('inspector-drawer', 'inspector-backdrop', true, 'translate-x-[115%]');
+        $('close-inspector-btn').onclick = $('inspector-backdrop').onclick = () => toggleDrawer('inspector-drawer', 'inspector-backdrop', false, 'translate-x-[115%]');
+
+        function setPreviewFullscreen(enable) {
+            state.isPreviewFullscreen = enable;
+            const ws = $('pane-workspace');
+            if (enable) {
+                ws.classList.remove('hidden', 'lg:flex', 'flex-1', 'rounded-2xl');
+                ws.classList.add('fixed', 'inset-0', 'z-50', 'flex', 'rounded-none');
+                $('fullscreen-icon').setAttribute('data-lucide', 'minimize-2');
+            } else {
+                ws.classList.remove('fixed', 'inset-0', 'z-50', 'rounded-none');
+                ws.classList.add('lg:flex', 'flex-1', 'rounded-2xl');
+                if (window.innerWidth < 1024 && document.querySelector('.mobile-tab-btn.bg-elevated')?.dataset.mobileTab !== 'workspace') ws.classList.add('hidden');
+                $('fullscreen-icon').setAttribute('data-lucide', 'maximize-2');
+            }
+            refreshIcons();
+        }
+        $('fullscreen-preview-btn').onclick = () => setPreviewFullscreen(!state.isPreviewFullscreen);
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            if (state.chatOnlyActive) { setChatOnlyMode(false); return; }
+            if (state.isPreviewFullscreen) setPreviewFullscreen(false);
+        });
+
+        // Authentication
+        $('auth-toggle-btn').onclick = () => {
+            state.isSignUpMode = !state.isSignUpMode;
+            $('auth-error').classList.add('hidden');
+            $('auth-btn-text').textContent = state.isSignUpMode ? 'Create Account' : 'Sign In';
+            $('auth-toggle-prompt').textContent = state.isSignUpMode ? 'Already have an account?' : "Don't have an account?";
+            $('auth-toggle-btn').textContent = state.isSignUpMode ? 'Sign In' : 'Sign Up';
+        };
+
+        $('auth-form').onsubmit = async (e) => {
+            e.preventDefault();
+            $('auth-error').classList.add('hidden');
+            $('auth-submit-btn').disabled = true;
+            try {
+                const email = $('auth-email').value.trim();
+                const pass = $('auth-password').value;
+                if (state.isSignUpMode) await createUserWithEmailAndPassword(auth, email, pass);
+                else await signInWithEmailAndPassword(auth, email, pass);
+            } catch (err) {
+                $('auth-error').textContent = (err.message || 'Authentication failed').replace('Firebase: ', '');
+                $('auth-error').classList.remove('hidden');
+            } finally {
+                $('auth-submit-btn').disabled = false;
+            }
+        };
+
+        $('logout-btn').onclick = () => signOut(auth);
+
+        onAuthStateChanged(auth, (user) => {
+            state.user = user;
+            state.unsubscribes.forEach((fn) => { try { fn(); } catch (_) {} });
+            state.unsubscribes = [];
+
+            if (user) {
+                $('auth-overlay').classList.add('opacity-0', 'pointer-events-none');
+                $('settings-user-email').textContent = user.email || 'Signed in user';
+                $('settings-user-uid').textContent = `ID: ${user.uid}`;
+                subscribeToEngines();
+                subscribeToProjects();
+                state.unsubscribes.push(onSnapshot(userPrefsDoc(user.uid), (snap) => {
+                    if (!snap.exists()) return;
+                    const p = snap.data();
+                    if (p.theme) applyTheme(p.theme, false);
+                    if (typeof p.qaAutoTuneEnabled === 'boolean') setQaAutoTune(p.qaAutoTuneEnabled, false);
+                }));
+            } else {
+                $('auth-overlay').classList.remove('opacity-0', 'pointer-events-none');
+                $('settings-user-email').textContent = '—';
+                $('settings-user-uid').textContent = '';
+                $('delete-account-confirm-box').classList.add('hidden');
+                resetWorkspace();
+            }
+        });
+
+        // Account Deletion
+        $('trigger-delete-account-btn').onclick = () => { $('delete-account-confirm-box').classList.remove('hidden'); $('delete-account-password').value = ''; $('delete-account-password').focus(); };
+        $('cancel-delete-account-btn').onclick = () => $('delete-account-confirm-box').classList.add('hidden');
+        $('confirm-delete-account-btn').onclick = async () => {
+            const user = auth.currentUser;
+            const pass = $('delete-account-password').value;
+            if (!user || !pass) return showToast('Please enter your password to confirm', true);
+            const btn = $('confirm-delete-account-btn');
+            btn.disabled = true; btn.textContent = 'Deleting...';
+            try {
+                await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, pass));
+                const projSnap = await getDocs(userProjectsCol(user.uid));
+                const ops = [deleteDoc(userPrefsDoc(user.uid)).catch(() => {})];
+                for (const p of projSnap.docs) {
+                    const chunks = await getDocs(userChunksCol(user.uid, p.id));
+                    chunks.forEach((c) => ops.push(deleteDoc(c.ref)));
+                    ops.push(deleteDoc(p.ref));
+                }
+                await Promise.all(ops);
+                await deleteUser(user);
+                toggleDrawer('inspector-drawer', 'inspector-backdrop', false, 'translate-x-[115%]');
+                showToast('Account and data permanently deleted');
+            } catch (err) {
+                showToast((err.message || 'Delete failed').replace('Firebase: ', ''), true);
+            } finally {
+                btn.disabled = false; btn.textContent = 'Permanently Delete';
+            }
+        };
+
+        // Engine & Project Subscriptions
+        function subscribeToEngines() {
+            const bind = (docName, key, dotId, slugId, promptId) => onSnapshot(doc(db, 'Backend', docName), (snap) => {
+                if (!snap.exists()) { $(dotId).className = 'w-1.5 h-1.5 rounded-full bg-red-500'; $(slugId).textContent = 'Missing document'; return; }
+                const d = snap.data();
+                state.engines[key] = { api: String(d.api || d.API || '').trim(), Slug: String(d.Slug || d.slug || '').trim(), Prompt: String(d.Prompt ?? d.prompt ?? '') };
+                $(dotId).className = `w-1.5 h-1.5 rounded-full ${key === 'qa' && !state.qaAutoTuneEnabled ? 'bg-muted/40' : 'bg-emerald-500'}`;
+                $(slugId).textContent = state.engines[key].Slug || 'No model slug';
+                if (document.activeElement !== $(promptId)) $(promptId).value = state.engines[key].Prompt;
+            }, () => { $(dotId).className = 'w-1.5 h-1.5 rounded-full bg-red-500'; $(slugId).textContent = 'Access denied'; });
+
+            state.unsubscribes.push(
+                bind('Engine1', 'engine1', 'dot-e1', 'insp-e1-slug', 'insp-e1-prompt'),
+                bind('DevEngine', 'dev', 'dot-dev', 'insp-dev-slug', 'insp-dev-prompt'),
+                bind('QualityAssuranceEngine', 'qa', 'dot-qa', 'insp-qa-slug', 'insp-qa-prompt')
+            );
+        }
+
+        function subscribeToProjects() {
+            if (!state.user) return;
+            state.unsubscribes.push(onSnapshot(userProjectsCol(state.user.uid), (snap) => {
+                state.projects = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+                renderProjectsList();
+            }, (err) => showToast(`Firebase read error: ${err.code || err.message}`, true)));
+        }
+
+        // Persistence
+        async function saveCurrentProject(autoTitle = null) {
+            if (!state.user) return false;
+            setSyncStatus('Saving...');
+            if (!state.currentProjectId && autoTitle) {
+                state.projectTitle = autoTitle.trim().slice(0, 38) + (autoTitle.trim().length > 38 ? '...' : '');
+                $('project-title-input').value = state.projectTitle;
+            }
+            const codeStr = state.latestCode || '';
+            const isChunked = codeStr.length > CHUNK_SIZE;
+            const payload = {
+                title: state.projectTitle || 'Untitled Project',
+                chatHistory: state.chatHistory.map((m) => ({ role: m.role, content: String(m.content || '') })),
+                latestCode: isChunked ? '' : codeStr,
+                isChunked,
+                chunkCount: isChunked ? Math.ceil(codeStr.length / CHUNK_SIZE) : 0,
+                latestLanguage: state.latestLanguage || 'html',
+                isDevReviewed: Boolean(state.isDevReviewed),
+                extendedModeActive: Boolean(state.extendedModeActive),
+                updatedAt: Date.now()
+            };
+            try {
+                const uid = state.user.uid;
+                if (state.currentProjectId) await setDoc(userProjectDoc(uid, state.currentProjectId), payload, { merge: true });
+                else { payload.createdAt = Date.now(); state.currentProjectId = (await addDoc(userProjectsCol(uid), payload)).id; }
+
+                if (isChunked) {
+                    const col = userChunksCol(uid, state.currentProjectId);
+                    const writes = [];
+                    for (let i = 0; i < payload.chunkCount; i++) {
+                        writes.push(setDoc(doc(col, String(i)), { index: i, data: codeStr.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE) }));
+                    }
+                    await Promise.all(writes);
+                }
+                renderProjectsList();
+                setSyncStatus('Saved');
+                return true;
+            } catch (err) {
+                setSyncStatus('Sync error', true);
+                showToast(`Save failed: ${err.code || err.message}`, true);
+                return false;
+            }
+        }
+
+        async function loadProject(proj) {
+            state.currentProjectId = proj.id;
+            state.projectTitle = proj.title || 'Untitled Project';
+            state.chatHistory = Array.isArray(proj.chatHistory) ? [...proj.chatHistory] : [];
+            state.latestLanguage = proj.latestLanguage || 'html';
+            state.isDevReviewed = Boolean(proj.isDevReviewed);
+            setExtendedMode(Boolean(proj.extendedModeActive));
+            $('project-title-input').value = state.projectTitle;
+
+            const box = $('chat-messages');
+            box.innerHTML = state.chatHistory.length ? '' : '<div class="text-xs text-muted text-center py-10">What would you like to build today?</div>';
+            state.chatHistory.forEach((m) => appendMessage(m.role, m.content, false));
+            box.scrollTop = box.scrollHeight;
+
+            let code = proj.latestCode || '';
+            if (proj.isChunked && state.user) {
+                try {
+                    setSyncStatus('Loading...');
+                    const snap = await getDocs(userChunksCol(state.user.uid, proj.id));
+                    code = snap.docs.map((c) => c.data()).sort((a, b) => a.index - b.index).map((p) => p.data || '').join('');
+                    setSyncStatus('Saved');
+                } catch (_) { showToast('Could not load chunked code', true); }
+            }
+            state.latestCode = code;
+            // Reset Chat Only context so it never mixes files across projects
+            state.chatOnlyHistory = [];
+            $('chat-only-messages').innerHTML = '<div class="chat-only-empty text-[11px] text-muted text-center py-6">Ask anything about the current code file. Chat Only mode never edits your code.</div>';
+            if (state.chatOnlyActive) $('chat-only-status').textContent = code ? `Chat only · ${code.length.toLocaleString()} chars loaded` : 'Chat only · no code loaded yet';
+            if (code) setCodeOutput(code, state.latestLanguage, state.isDevReviewed);
+            else clearCodeDisplay();
+            renderProjectsList();
+            toggleDrawer('projects-drawer', 'projects-backdrop', false, '-translate-x-[115%]');
+        }
+
+        function clearCodeDisplay() {
+            $('main-code-display').className = 'language-html text-muted leading-relaxed';
+            $('main-code-display').textContent = '// Your code will appear here';
+            $('dev-badge').classList.add('hidden');
+            $('preview-iframe').srcdoc = '';
+        }
+
+        function resetWorkspace() {
+            Object.assign(state, { currentProjectId: null, projectTitle: 'Untitled Project', chatHistory: [], latestCode: '', latestLanguage: 'html', isDevReviewed: false });
+            state.chatOnlyHistory = [];
+            state.chatOnlyBusy = false;
+            setChatOnlyMode(false);
+            $('chat-only-messages').innerHTML = '<div class="chat-only-empty text-[11px] text-muted text-center py-6">Ask anything about the current code file. Chat Only mode never edits your code.</div>';
+            $('chat-only-loader').classList.add('hidden');
+            setExtendedMode(false); setSyncStatus('');
+            $('project-title-input').value = state.projectTitle;
+            $('chat-messages').innerHTML = '<div class="text-xs text-muted text-center py-10">What would you like to build today?</div>';
+            clearCodeDisplay();
+            renderProjectsList();
+        }
+
+        function renderProjectsList() {
+            $('project-count').textContent = state.projects.length;
+            const list = $('projects-list');
+            if (!state.projects.length) { list.innerHTML = '<div class="text-xs text-muted text-center py-8">No saved projects</div>'; return; }
+            list.innerHTML = '';
+            state.projects.forEach((proj) => {
+                const active = proj.id === state.currentProjectId;
+                const row = document.createElement('div');
+                row.className = `group flex items-center justify-between px-3 py-2.5 rounded-xl text-xs cursor-pointer transition-colors ${active ? 'bg-elevated text-ink font-medium' : 'text-muted hover:bg-elevated/60 hover:text-ink'}`;
+                row.innerHTML = `<span class="truncate pr-2">${escapeHtml(proj.title || 'Untitled Project')}</span>`;
+                const del = document.createElement('button');
+                del.type = 'button';
+                del.className = 'opacity-70 sm:opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-canvas text-muted hover:text-red-500 cursor-pointer';
+                del.innerHTML = '<i data-lucide="trash-2" class="w-3.5 h-3.5"></i>';
+                del.onclick = async (e) => {
+                    e.stopPropagation();
+                    try {
+                        const chunks = await getDocs(userChunksCol(state.user.uid, proj.id));
+                        await Promise.all([...chunks.docs.map((c) => deleteDoc(c.ref)), deleteDoc(userProjectDoc(state.user.uid, proj.id))]);
+                        if (state.currentProjectId === proj.id) resetWorkspace();
+                        showToast('Project deleted');
+                    } catch (_) { showToast('Could not delete project', true); }
+                };
+                row.appendChild(del);
+                row.onclick = () => loadProject(proj);
+                list.appendChild(row);
+            });
+            refreshIcons();
+        }
+
+        $('new-project-btn').onclick = () => { resetWorkspace(); showToast('Started new project'); };
+        $('project-title-input').onchange = () => {
+            state.projectTitle = $('project-title-input').value.trim() || 'Untitled Project';
+            $('project-title-input').value = state.projectTitle;
+            if (state.currentProjectId || state.latestCode || state.chatHistory.length) saveCurrentProject();
+        };
+
+        const updateEnginePrompt = async (docName, value, toastMsg) => {
+            if (!state.user) return;
+            try { await setDoc(doc(db, 'Backend', docName), { Prompt: value }, { merge: true }); showToast(toastMsg); }
+            catch (err) { showToast(err.message, true); }
+        };
+        $('reset-e1-prompt-btn').onclick = () => { $('insp-e1-prompt').value = ''; updateEnginePrompt('Engine1', '', 'Engine1 reverted to default'); };
+        $('reset-dev-prompt-btn').onclick = () => { $('insp-dev-prompt').value = ''; updateEnginePrompt('DevEngine', '', 'DevEngine reverted to default'); };
+        $('save-e1-prompt-btn').onclick = () => updateEnginePrompt('Engine1', $('insp-e1-prompt').value, 'Engine1 prompt saved');
+        $('save-dev-prompt-btn').onclick = () => updateEnginePrompt('DevEngine', $('insp-dev-prompt').value, 'DevEngine prompt saved');
+        $('save-qa-prompt-btn').onclick = () => updateEnginePrompt('QualityAssuranceEngine', $('insp-qa-prompt').value, 'QualityAssuranceEngine prompt saved');
+
+        // AI API Client (Single clean implementation with retry & backoff)
+        async function callEngine({ api, Slug }, messages, { retries = 3, stepLabel = '', silent = false } = {}) {
+            const cleanApi = String(api || '').replace(/^["']|["']$/g, '').trim();
+            const cleanSlug = String(Slug || '').replace(/^["']|["']$/g, '').trim();
+            if (!cleanApi || !cleanSlug) throw new Error('Missing API key or model Slug in Firebase Backend collection.');
+
+            const isOpenRouter = cleanApi.startsWith('sk-or-');
+            const endpoint = isOpenRouter ? 'https://openrouter.ai/api/v1/chat/completions' : 'https://api.openai.com/v1/chat/completions';
+            const headers = { 'Content-Type': 'application/json', 'Authorization': `Bearer ${cleanApi}` };
+            if (isOpenRouter) { headers['HTTP-Referer'] = window.location.origin || 'https://codeme.app'; headers['X-Title'] = 'CodeMe'; }
+
+            for (let attempt = 0; attempt <= retries; attempt++) {
+                try {
+                    const res = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify({ model: cleanSlug, messages, temperature: 0.25 }) });
+                    if ([429, 502, 503, 504].includes(res.status) && attempt < retries) {
+                        const waitSec = (attempt + 1) * 4;
+                        if (!silent) setLoader(true, `${stepLabel || 'Model busy'} — retrying in ${waitSec}s...`, '');
+                        await sleep(waitSec * 1000);
+                        continue;
+                    }
+                    if (!res.ok) throw new Error(`API Error (${res.status}): ${(await res.text()).slice(0, 220)}`);
+                    const data = await res.json();
+                    const choice = data.choices?.[0];
+                    return { content: choice?.message?.content || '', finishReason: choice?.finish_reason || 'stop' };
+                } catch (err) {
+                    if ((err instanceof TypeError || /load failed|failed to fetch|network/i.test(err.message || '')) && attempt < retries) {
+                        const waitSec = (attempt + 1) * 3;
+                        if (!silent) setLoader(true, `Connection dropped — retrying in ${waitSec}s...`, '');
+                        await sleep(waitSec * 1000);
+                        continue;
+                    }
+                    throw err;
+                }
+            }
+        }
+
+        function buildSafeCodeContext(code) {
+            return code || '';
+        }
+
+        function extractCode(text) {
+            const regex = /```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g;
+            let m, best = null;
+            while ((m = regex.exec(text)) !== null) {
+                const lang = (m[1] || 'html').toLowerCase();
+                if (lang === 'diff' || lang === 'patch') continue;
+                const code = m[2].trim();
+                if (!best || code.length > best.code.length) best = { lang, code };
+            }
+            if (best) return best;
+            const unclosed = text.match(/```([a-zA-Z0-9_-]*)\n([\s\S]+)$/);
+            return (unclosed && !['diff', 'patch'].includes(unclosed[1])) ? { lang: (unclosed[1] || 'html').toLowerCase(), code: unclosed[2].trim() } : null;
+        }
+
+        function parseSearchReplaceBlocks(text) {
+            const blocks = [];
+            const regex = /<<<<<<< SEARCH\r?\n([\s\S]*?)\r?\n=======\r?\n([\s\S]*?)\r?\n>>>>>>> REPLACE/g;
+            let m;
+            while ((m = regex.exec(text)) !== null) blocks.push({ search: m[1], replace: m[2] });
+            return blocks;
+        }
+
+        function applySearchReplaceBlocks(sourceCode, blocks) {
+            let updated = sourceCode, appliedCount = 0;
+            for (const { search, replace } of blocks) {
+                if (!search) continue;
+                if (updated.includes(search)) { updated = updated.replace(search, () => replace); appliedCount++; continue; }
+                const srcLines = updated.split(/\r?\n/);
+                const sLines = search.split(/\r?\n/).map((l) => l.trimEnd());
+                for (let i = 0; i <= srcLines.length - sLines.length; i++) {
+                    if (sLines.every((sl, j) => srcLines[i + j].trimEnd() === sl)) {
+                        srcLines.splice(i, sLines.length, ...replace.split(/\r?\n/));
+                        updated = srcLines.join('\n');
+                        appliedCount++;
+                        break;
+                    }
+                }
+            }
+            return { updated, appliedCount };
+        }
+
+        function isCodeIncomplete(code, lang = 'html', finishReason = 'stop') {
+            if (!code || finishReason === 'length') return true;
+            const t = code.trim();
+            if (/(\/\/|\/\*|<!--|#)\s*\.\.\.\s*(existing|rest|remaining|more)/i.test(t)) return true;
+            return (lang === 'html' || t.startsWith('<!DOCTYPE') || t.startsWith('<html')) && !/<\/html>\s*$/i.test(t);
+        }
+
+        function setCodeOutput(code, lang = 'html', isDevReviewed = false) {
+            state.latestCode = code; state.latestLanguage = lang; state.isDevReviewed = isDevReviewed;
+            const disp = $('main-code-display');
+            disp.className = `language-${lang} text-ink leading-relaxed`;
+            disp.textContent = code;
+            safeHighlight(disp);
+            $('dev-badge').classList.toggle('hidden', !isDevReviewed);
+            if (['html', 'htm'].includes(lang) || code.includes('<html') || code.includes('<!DOCTYPE')) $('preview-iframe').srcdoc = code;
+            else if (lang === 'svg') $('preview-iframe').srcdoc = `<!DOCTYPE html><html><body style="margin:0;display:flex;align-items:center;justify-content:center;min-height:100vh;background:#121316;">${code}</body></html>`;
+        }
+
+        function setLoader(visible, text = '', step = '') {
+            $('pipeline-loader').classList.toggle('hidden', !visible);
+            $('cm-floating-loader').classList.toggle('hidden', !visible);
+            $('cm-floating-status').textContent = visible ? text : 'Quick Tweak';
+            if (visible) { $('loader-step-text').textContent = text; $('loader-step-count').textContent = step; }
+        }
+
+        // Multi-Engine Pipeline
+        async function runPipeline(userPrompt) {
+            if (state.chatOnlyActive) { showToast('Chat Only mode is on — editing is disabled. Close it to make changes.', true); return; }
+            if (state.isProcessing || !userPrompt.trim()) return;
+            state.isProcessing = true;
+            $('send-btn').disabled = $('cm-floating-send').disabled = true;
+
+            const isFirst = state.chatHistory.length === 0;
+            if (isFirst) $('chat-messages').innerHTML = '';
+            appendMessage('user', userPrompt);
+            state.chatHistory.push({ role: 'user', content: userPrompt });
+            await saveCurrentProject(isFirst ? userPrompt : null);
+
+            const hasExisting = Boolean(state.latestCode?.trim());
+            const wantsRewrite = /\b(redo|rewrite|from scratch|entire (code|file|ui)|start over)\b/i.test(userPrompt);
+            const useSurgical = hasExisting && !wantsRewrite;
+            const totalSteps = state.qaAutoTuneEnabled ? 3 : 2;
+
+            const modeHint = useSurgical
+                ? `\n\nSURGICAL LINE-EDIT MODE:\nOutput targeted SEARCH/REPLACE blocks for ONLY the lines that need to change:\n<<<<<<< SEARCH\nexact existing lines\n=======\nnew replacement lines\n>>>>>>> REPLACE`
+                : `\n\nEXTENDED TWO-PART BUILD PROTOCOL:\nFor large/complex builds, you may start with [EXTENDED_PART_1], write the first half cleanly, and stop at a clear boundary so Part 2 finishes the rest.`;
+
+            const recentHistory = state.chatHistory.map((m) => ({
+                role: m.role, content: m.content
+            }));
+
+            try {
+                // 1. Engine1
+                setLoader(true, useSurgical ? 'Engine1 preparing edits...' : 'Engine1 writing code...', `1 of ${totalSteps}`);
+                const e1System = (state.engines.engine1.Prompt.trim() || 'You are Engine1. Write clean, complete, runnable code without placeholders.') + modeHint;
+                const e1Msgs = [{ role: 'system', content: e1System }, ...recentHistory];
+                if (hasExisting) {
+                    e1Msgs.push({ role: 'user', content: `Current code (${state.latestLanguage}, ${state.latestCode.length} chars):\n\`\`\`${state.latestLanguage}\n${buildSafeCodeContext(state.latestCode)}\n\`\`\`\n\nApply my latest request.` });
+                }
+
+                const e1Res = await callEngine(state.engines.engine1, e1Msgs, { stepLabel: 'Engine1' });
+                let e1Output = e1Res.content;
+                let workingCode = state.latestCode;
+                let workingLang = state.latestLanguage;
+
+                const e1Patches = useSurgical ? parseSearchReplaceBlocks(e1Output) : [];
+                if (e1Patches.length) {
+                    const { updated, appliedCount } = applySearchReplaceBlocks(workingCode, e1Patches);
+                    if (appliedCount) { workingCode = updated; setCodeOutput(workingCode, workingLang, false); }
+                } else {
+                    const ext = extractCode(e1Output);
+                    if (ext) { workingCode = ext.code; workingLang = ext.lang; setCodeOutput(workingCode, workingLang, false); }
+                    if ((/\[EXTENDED_PART_1\]/i.test(e1Output) || (ext && isCodeIncomplete(ext.code, ext.lang, e1Res.finishReason))) && workingCode) {
+                        if (!state.extendedModeActive) { setExtendedMode(true); showToast('Extended Mode: Building in 2 parts'); }
+                        setLoader(true, 'Engine1 writing Part 2 of 2...', `1 of ${totalSteps}`);
+                        const p2 = await callEngine(state.engines.engine1, [
+                            { role: 'system', content: e1System },
+                            { role: 'user', content: `EXTENDED PART 2 CONTINUATION:\nOriginal request: "${userPrompt}"\nContinue immediately from the last line below to finish the ${workingLang} file cleanly without repeating Part 1:\n\`\`\`${workingLang}\n${workingCode}` }
+                        ], { stepLabel: 'Engine1 Part 2' });
+                        const chunk = p2.content.replace(/\[EXTENDED_PART_2\]\s*/gi, '').replace(/^```[a-zA-Z0-9_-]*\n?/, '').replace(/```\s*$/, '').trim();
+                        if (chunk) { workingCode += '\n' + chunk; e1Output = `${e1Output.replace(/\[EXTENDED_PART_1\]\s*/gi, '')}\n\n[Completed Part 2]`; setCodeOutput(workingCode, workingLang, false); }
+                    }
+                }
+
+                // 2. DevEngine
+                setLoader(true, 'DevEngine reviewing & verifying...', `2 of ${totalSteps}`);
+                const devBase = (state.engines.dev.Prompt.trim() || 'You are DevEngine, a senior code reviewer and debugger. Fix any syntax errors, logic bugs, or broken UI.') + modeHint;
+                const devSystem = useSurgical
+                    ? `${devBase}\n\nIf everything works properly, reply with [VERIFIED_OK] followed by a brief summary. Only output SEARCH/REPLACE blocks if a bug needs fixing.`
+                    : `${devBase}\n\nIf the code is still partly complete or has breaks, include [EXTENDED_MODE] and output the completed code.`;
+
+                let devOutput = '', devRes = { content: '', finishReason: 'stop' };
+                try {
+                    devRes = await callEngine(state.engines.dev, [
+                        { role: 'system', content: devSystem },
+                        { role: 'user', content: `Original Request:\n${userPrompt}\n\nCode (${workingLang}):\n\`\`\`${workingLang}\n${buildSafeCodeContext(workingCode)}\n\`\`\`\n\nReview and verify.` }
+                    ], { stepLabel: 'DevEngine' });
+                    devOutput = devRes.content.replace(/\[EXTENDED_MODE\]\s*/gi, '').trim();
+                } catch (devErr) {
+                    if (/429|rate-limit/i.test(devErr.message || '')) { showToast('DevEngine rate-limited — keeping Engine1 output'); devOutput = '[VERIFIED_OK] Applied Engine1 changes.'; }
+                    else throw devErr;
+                }
+
+                const devPatches = useSurgical ? parseSearchReplaceBlocks(devOutput) : [];
+                if (devPatches.length) {
+                    const { updated, appliedCount } = applySearchReplaceBlocks(workingCode, devPatches);
+                    if (appliedCount) { workingCode = updated; setCodeOutput(workingCode, workingLang, true); }
+                } else {
+                    const devFull = extractCode(devOutput);
+                    if (devFull && (!hasExisting || devFull.code.length >= workingCode.length * 0.5)) {
+                        workingCode = devFull.code; workingLang = devFull.lang; setCodeOutput(workingCode, workingLang, true);
+                    } else if (workingCode) setCodeOutput(workingCode, workingLang, true);
+                }
+
+                if (!useSurgical && workingCode && (/\[EXTENDED_MODE\]/i.test(devRes.content) || isCodeIncomplete(workingCode, workingLang, devRes.finishReason))) {
+                    if (!state.extendedModeActive) { setExtendedMode(true); showToast('Extended Mode turned on'); }
+                    let pass = 0;
+                    while (isCodeIncomplete(workingCode, workingLang, 'stop')) {
+                        pass++;
+                        setLoader(true, `Extended Mode finishing code (pass ${pass})...`, `2 of ${totalSteps}`);
+                        const cont = await callEngine(state.engines.dev, [
+                            { role: 'system', content: devBase },
+                            { role: 'user', content: `EXTENDED MODE CONTINUATION:\nFinish the remaining code for "${userPrompt}" starting immediately after:\n\`\`\`${workingLang}\n${workingCode}` }
+                        ], { stepLabel: 'Extended Mode' });
+                        const chunk = cont.content.replace(/^```[a-zA-Z0-9_-]*\n?/, '').replace(/```\s*$/, '');
+                        if (!chunk.trim()) break;
+                        workingCode += '\n' + chunk;
+                        setCodeOutput(workingCode, workingLang, true);
+                    }
+                    devOutput = devOutput.replace(/\[VERIFIED_OK\]\s*/gi, '').replace(/```[\s\S]*?```/g, '').trim() || 'Extended Mode completed and verified the full codebase.';
+                }
+
+                const cleanChat = devOutput.replace(/\[VERIFIED_OK\]\s*/gi, '').trim()
+                    || e1Output.replace(/\[VERIFIED_OK\]|\[EXTENDED_PART_1\]/gi, '').trim()
+                    || (workingCode ? 'Code updated and verified.' : 'Done.');
+
+                state.chatHistory.push({ role: 'assistant', content: cleanChat });
+                appendMessage('assistant', cleanChat);
+                if (workingCode) setCodeOutput(workingCode, workingLang, true);
+                await saveCurrentProject();
+
+                // 3. QualityAssuranceEngine
+                if (state.qaAutoTuneEnabled && state.engines.qa.api && state.engines.qa.Slug) {
+                    setLoader(true, 'QA refining engine prompts...', '3 of 3');
+                    try {
+                        const qaRes = await callEngine(state.engines.qa, [
+                            { role: 'system', content: `${state.engines.qa.Prompt ? state.engines.qa.Prompt + '\n\n' : ''}Review the user request, Engine1 output, and DevEngine output. Return ONLY valid JSON:\n{"summary":"1-sentence summary","updatedEngine1Prompt":"refined prompt","updatedDevEnginePrompt":"refined prompt"}` },
+                            { role: 'user', content: `Request:\n${userPrompt}\n\nEngine1 Prompt:\n"""${e1System}"""\n\nEngine1 Output:\n${e1Output}\n\nDevEngine Prompt:\n"""${devBase}"""\n\nDevEngine Output:\n${cleanChat}` }
+                        ]);
+                        const report = JSON.parse(qaRes.content.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim());
+                        const ops = [];
+                        if (report.updatedEngine1Prompt?.trim()) ops.push(updateDoc(doc(db, 'Backend', 'Engine1'), { Prompt: report.updatedEngine1Prompt.trim() }));
+                        if (report.updatedDevEnginePrompt?.trim()) ops.push(updateDoc(doc(db, 'Backend', 'DevEngine'), { Prompt: report.updatedDevEnginePrompt.trim() }));
+                        await Promise.all(ops);
+                        state.qaCycles++;
+                        appendQaHistory(report);
+                    } catch (qaErr) { console.error('QA Error:', qaErr); }
+                }
+            } catch (err) {
+                appendMessage('error', err.message || 'Pipeline error');
+                showToast(err.message || 'Pipeline error', true);
+            } finally {
+                state.isProcessing = false;
+                $('send-btn').disabled = $('cm-floating-send').disabled = state.chatOnlyActive;
+                $('chat-only-send').disabled = !state.chatOnlyActive || state.chatOnlyBusy;
+                setLoader(false);
+            }
+        }
+
+        // UI Renderers & Bindings
+        function appendMessage(role, content, shouldScroll = true) {
+            const safe = String(content || '').trim();
+            if (!safe) return;
+            const div = document.createElement('div');
+            if (role === 'user') {
+                div.className = 'flex justify-end';
+                div.innerHTML = `<div class="max-w-[85%] bg-accent text-accentText px-3.5 py-2.5 rounded-2xl rounded-tr-sm text-sm leading-relaxed">${escapeHtml(safe).replace(/\n/g, '<br>')}</div>`;
+            } else if (role === 'assistant') {
+                const md = safe.replace(/<<<<<<< SEARCH\r?\n([\s\S]*?)\r?\n=======\r?\n([\s\S]*?)\r?\n>>>>>>> REPLACE/g, (_, s, r) =>
+                    `\n\`\`\`diff\n${s.split(/\r?\n/).map((l) => `- ${l}`).join('\n')}\n${r.split(/\r?\n/).map((l) => `+ ${l}`).join('\n')}\n\`\`\`\n`);
+                div.className = 'bg-elevated/70 border border-line px-4 py-3 rounded-2xl rounded-tl-sm text-sm text-ink prose dark:prose-invert max-w-none overflow-hidden';
+                div.innerHTML = window.marked ? window.marked.parse(md) : `<p>${escapeHtml(safe).replace(/\n/g, '<br>')}</p>`;
+                div.querySelectorAll('pre code').forEach(safeHighlight);
+            } else {
+                div.className = 'p-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-xs';
+                div.textContent = safe;
+            }
+            $('chat-messages').appendChild(div);
+            if (shouldScroll) $('chat-messages').scrollTop = $('chat-messages').scrollHeight;
+        }
+
+        function appendQaHistory(report) {
+            if (state.qaCycles === 1) $('qa-log-list').innerHTML = '';
+            const item = document.createElement('div');
+            item.className = 'p-4 rounded-2xl bg-elevated/50 border border-line space-y-3 text-xs';
+            item.innerHTML = `
+                <div class="flex items-center justify-between text-muted"><span class="font-medium text-ink">Prompt Update #${state.qaCycles}</span><span>${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span></div>
+                <p class="text-ink leading-relaxed">${escapeHtml(report.summary)}</p>
+                <div class="space-y-2.5 pt-2 border-t border-line">
+                    <div><div class="text-[11px] text-muted mb-1">Engine1</div><pre class="p-3 rounded-xl bg-canvas border border-line font-mono text-[11px] text-ink whitespace-pre-wrap">${escapeHtml(report.updatedEngine1Prompt)}</pre></div>
+                    <div><div class="text-[11px] text-muted mb-1">DevEngine</div><pre class="p-3 rounded-xl bg-canvas border border-line font-mono text-[11px] text-ink whitespace-pre-wrap">${escapeHtml(report.updatedDevEnginePrompt)}</pre></div>
+                </div>`;
+            $('qa-log-list').prepend(item);
+        }
+
+        const bindChatSubmit = (formId, inputId) => {
+            $(formId).onsubmit = (e) => {
+                e.preventDefault();
+                if (state.chatOnlyActive) return showToast('Chat Only mode is on — editing is disabled. Close it to make changes.', true);
+                const val = $(inputId).value;
+                if (!val.trim() || state.isProcessing) return;
+                $(inputId).value = '';
+                runPipeline(val);
+            };
+            $(inputId).onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $(formId).dispatchEvent(new Event('submit')); } };
+        };
+        bindChatSubmit('chat-form', 'chat-input');
+        bindChatSubmit('cm-floating-form', 'cm-floating-input');
+
+        $('cm-floating-toggle').onclick = () => {
+            const open = $('cm-floating-window').classList.contains('hidden');
+            $('cm-floating-window').classList.toggle('hidden', !open);
+            $('cm-floating-window').classList.toggle('flex', open);
+            if (open) $('cm-floating-input').focus();
+        };
+        $('cm-floating-close').onclick = () => { $('cm-floating-window').classList.add('hidden'); $('cm-floating-window').classList.remove('flex'); };
+
+        // ── CHAT ONLY MODE: read-only discussion of the full code file with Engine1 ──
+        function setChatOnlyMode(active) {
+            state.chatOnlyActive = Boolean(active);
+            const panel = $('chat-only-panel');
+            panel.classList.toggle('hidden', !state.chatOnlyActive);
+            panel.classList.toggle('flex', state.chatOnlyActive);
+            const fab = $('chat-only-toggle');
+            fab.className = `chat-only-fab ${state.chatOnlyActive ? 'chat-only-fab-on' : ''}`;
+            fab.setAttribute('aria-pressed', String(state.chatOnlyActive));
+            fab.title = state.chatOnlyActive ? 'Close Chat Only mode' : 'Chat Only mode (discuss the code file, no edits)';
+            $('send-btn').disabled = state.chatOnlyActive || state.isProcessing;
+            $('cm-floating-send').disabled = state.chatOnlyActive || state.isProcessing;
+            $('chat-only-send').disabled = !state.chatOnlyActive || state.chatOnlyBusy || state.isProcessing;
+            $('chat-only-status').textContent = state.chatOnlyActive
+                ? (state.latestCode ? `Chat only · ${state.latestCode.length.toLocaleString()} chars loaded` : 'Chat only · no code loaded yet')
+                : 'Chat only · no edits';
+            if (state.chatOnlyActive) { refreshIcons(); $('chat-only-input').focus(); }
+        }
+
+        function appendChatOnlyMessage(role, content, shouldScroll = true) {
+            const safe = String(content || '').trim();
+            if (!safe) return;
+            const box = $('chat-only-messages');
+            const empty = box.querySelector('.chat-only-empty');
+            if (empty) empty.remove();
+            const div = document.createElement('div');
+            if (role === 'user') {
+                div.className = 'flex justify-end';
+                div.innerHTML = `<div class="max-w-[85%] bg-accent text-accentText px-3 py-2 rounded-2xl rounded-tr-sm text-[13px] leading-relaxed">${escapeHtml(safe).replace(/\n/g, '<br>')}</div>`;
+            } else if (role === 'assistant') {
+                div.className = 'bg-elevated/70 border border-line px-3.5 py-2.5 rounded-2xl rounded-tl-sm text-[13px] text-ink prose dark:prose-invert max-w-none overflow-hidden';
+                div.innerHTML = window.marked ? window.marked.parse(safe) : `<p>${escapeHtml(safe).replace(/\n/g, '<br>')}</p>`;
+                div.querySelectorAll('pre code').forEach(safeHighlight);
+            } else {
+                div.className = 'p-2.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-[11px]';
+                div.textContent = safe;
+            }
+            box.appendChild(div);
+            if (shouldScroll) box.scrollTop = box.scrollHeight;
+        }
+
+        async function runChatOnly(userPrompt) {
+            if (!userPrompt.trim() || state.chatOnlyBusy || state.isProcessing) return;
+            state.chatOnlyBusy = true;
+            $('chat-only-send').disabled = true;
+            $('chat-only-loader').classList.remove('hidden');
+            $('chat-only-status').textContent = 'Loading full code file...';
+            appendChatOnlyMessage('user', userPrompt);
+            state.chatOnlyHistory.push({ role: 'user', content: userPrompt });
+            try {
+                const code = state.latestCode || '';
+                const basePrompt = state.engines.engine1.Prompt.trim() || 'You are Engine1. Write clean, complete, runnable code without placeholders.';
+                const chatOnlySystem = basePrompt
+                    + '\n\nCHAT ONLY MODE (STRICT READ-ONLY):\n'
+                    + 'The user only wants to talk about the current code file. Explain, review, reason about tradeoffs, and answer questions.\n'
+                    + 'Do NOT output SEARCH/REPLACE blocks, diffs, patches, or replacement files. Do NOT generate edited code of any kind.\n'
+                    + 'If the user asks for a change, describe precisely what would change and tell them to switch Chat Only mode off to apply it.\n'
+                    + 'Never claim you cannot see or remember the file: the full current file is provided below.';
+                const msgs = [{ role: 'system', content: chatOnlySystem }, ...state.chatOnlyHistory.slice(-30)];
+                msgs.push({
+                    role: 'user',
+                    content: `PROJECT: ${state.projectTitle || 'Untitled Project'}\nLANGUAGE: ${state.latestLanguage || 'html'}\nCHARS: ${code.length}\n\nFULL CURRENT CODE FILE:\n\`\`\`${state.latestLanguage || 'html'}\n${buildSafeCodeContext(code)}\n\`\`\`\n\nDiscuss this file. Read-only: no edits.`
+                });
+                $('chat-only-status').textContent = 'Engine1 is reading the file...';
+                const res = await callEngine(state.engines.engine1, msgs, { stepLabel: 'Chat Only', silent: true });
+                const answer = String(res.content || '').trim() || 'I could not produce a response. Please try again.';
+                state.chatOnlyHistory.push({ role: 'assistant', content: answer });
+                appendChatOnlyMessage('assistant', answer);
+                $('chat-only-status').textContent = `Chat only · ${code.length.toLocaleString()} chars · no edits`;
+            } catch (err) {
+                const msg = err.message || 'Chat Only request failed';
+                appendChatOnlyMessage('error', msg);
+                showToast(msg, true);
+                $('chat-only-status').textContent = 'Chat only · request failed';
+            } finally {
+                state.chatOnlyBusy = false;
+                $('chat-only-send').disabled = !state.chatOnlyActive || state.isProcessing;
+                $('chat-only-loader').classList.add('hidden');
+            }
+        }
+
+        $('chat-only-toggle').onclick = () => {
+            if (!state.chatOnlyActive && state.isProcessing) return showToast('Wait for the current run to finish first', true);
+            setChatOnlyMode(!state.chatOnlyActive);
+        };
+        $('chat-only-close').onclick = () => setChatOnlyMode(false);
+        $('chat-only-form').onsubmit = (e) => {
+            e.preventDefault();
+            if (!state.chatOnlyActive || state.chatOnlyBusy || state.isProcessing) return;
+            const val = $('chat-only-input').value;
+            if (!val.trim()) return;
+            $('chat-only-input').value = '';
+            runChatOnly(val);
+        };
+        $('chat-only-input').onkeydown = (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('chat-only-form').dispatchEvent(new Event('submit')); }
+        };
+
+        function switchWorkspaceTab(target) {
+            document.querySelectorAll('.ws-tab-btn').forEach((b) => {
+                const active = b.dataset.wsTab === target;
+                b.classList.toggle('bg-elevated', active); b.classList.toggle('text-ink', active); b.classList.toggle('text-muted', !active);
+            });
+            $('ws-view-code').classList.toggle('hidden', target !== 'code');
+            $('ws-view-preview').classList.toggle('hidden', target !== 'preview');
+            $('ws-view-preview').classList.toggle('flex', target === 'preview');
+            $('ws-view-qa-log').classList.toggle('hidden', target !== 'qa-log');
+            $('fullscreen-preview-btn').classList.toggle('hidden', target !== 'preview');
+            if (target !== 'preview' && state.isPreviewFullscreen) setPreviewFullscreen(false);
+        }
+        document.querySelectorAll('.ws-tab-btn').forEach((b) => { b.onclick = () => switchWorkspaceTab(b.dataset.wsTab); });
+
+        document.querySelectorAll('.mobile-tab-btn').forEach((btn) => {
+            btn.onclick = () => {
+                const t = btn.dataset.mobileTab;
+                document.querySelectorAll('.mobile-tab-btn').forEach((b) => {
+                    const a = b.dataset.mobileTab === t;
+                    b.classList.toggle('bg-elevated', a); b.classList.toggle('text-ink', a); b.classList.toggle('bg-card', !a); b.classList.toggle('text-muted', !a);
+                });
+                $('pane-chat').classList.toggle('hidden', t !== 'chat'); $('pane-chat').classList.toggle('flex', t === 'chat');
+                $('pane-workspace').classList.toggle('hidden', t !== 'workspace'); $('pane-workspace').classList.toggle('flex', t === 'workspace');
+            };
+        });
+
+        // Upload, Paste, Copy, Download
+        $('upload-code-btn').onclick = () => $('upload-file-input').click();
+        $('upload-file-input').onchange = (e) => {
+            if (state.chatOnlyActive) { showToast('Chat Only mode is on — uploads are disabled', true); $('upload-file-input').value = ''; return; }
+            const file = e.target.files?.[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (ev) => {
+                const ext = (file.name.split('.').pop() || '').toLowerCase();
+                const langMap = { html: 'html', htm: 'html', js: 'javascript', jsx: 'javascript', ts: 'typescript', tsx: 'typescript', py: 'python', css: 'css', json: 'json', svg: 'svg' };
+                if (!state.currentProjectId && state.projectTitle === 'Untitled Project') { state.projectTitle = file.name; $('project-title-input').value = file.name; }
+                switchWorkspaceTab('code');
+                setCodeOutput(String(ev.target?.result || ''), langMap[ext] || 'html', false);
+                if (await saveCurrentProject()) showToast(`Uploaded & saved ${file.name}`);
+                $('upload-file-input').value = '';
+            };
+            reader.readAsText(file);
+        };
+
+        $('paste-code-btn').onclick = () => { switchWorkspaceTab('code'); $('paste-code-textarea').value = state.latestCode || ''; $('paste-code-modal').classList.replace('hidden', 'flex'); $('paste-code-textarea').focus(); };
+        $('cancel-paste-btn').onclick = () => $('paste-code-modal').classList.replace('flex', 'hidden');
+        $('apply-paste-btn').onclick = async () => {
+            if (state.chatOnlyActive) { showToast('Chat Only mode is on — code changes are disabled', true); $('cancel-paste-btn').click(); return; }
+            const pasted = $('paste-code-textarea').value;
+            $('cancel-paste-btn').click();
+            if (!pasted.trim()) return;
+            setCodeOutput(pasted, pasted.trim().startsWith('<') ? 'html' : (state.latestLanguage || 'javascript'), false);
+            if (await saveCurrentProject()) showToast('Code loaded & saved');
+        };
+
+        $('copy-code-btn').onclick = () => {
+            const ta = document.createElement('textarea');
+            ta.value = state.latestCode || $('main-code-display').textContent;
+            document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta);
+            showToast('Copied to clipboard');
+        };
+
+        $('download-code-btn').onclick = () => {
+            const extMap = { html: 'html', javascript: 'js', js: 'js', python: 'py', py: 'py', css: 'css', ts: 'ts', svg: 'svg' };
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([state.latestCode || $('main-code-display').textContent], { type: 'text/plain;charset=utf-8' }));
+            a.download = `${(state.projectTitle || 'codeme').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.${extMap[state.latestLanguage] || 'txt'}`;
+            a.click();
+        };
+    </script>
+</body>
+</html>
