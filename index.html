@@ -50,6 +50,15 @@
         .prose p:last-child { margin-bottom: 0; }
         @keyframes pulseSlide { 0% { transform: translateX(-100%); } 100% { transform: translateX(220%); } }
         .loader-track { animation: pulseSlide 1.4s ease-in-out infinite; }
+        @keyframes referencePulse { 0%, 100% { transform: scale(1); opacity: 0.9; } 50% { transform: scale(1.08); opacity: 1; } }
+        .reference-active svg { animation: referencePulse 2.4s ease-in-out infinite; }
+        .chat-only-fab { position: fixed; left: 0.75rem; bottom: 0.75rem; z-index: 20; width: 2.75rem; height: 2.75rem; border-radius: 9999px; display: flex; align-items: center; justify-content: center; background: var(--bg-card); border: 1px solid var(--border-line); color: var(--text-primary); box-shadow: 0 12px 28px -10px rgba(0,0,0,0.5); transition: transform 0.15s ease, background-color 0.2s ease, color 0.2s ease; cursor: pointer; }
+        .chat-only-fab:hover { background: var(--bg-elevated); }
+        .chat-only-fab:active { transform: scale(0.95); }
+        .chat-only-fab-on { background: var(--btn-bg); color: var(--btn-text); border-color: transparent; }
+        .chat-only-fab-on:hover { background: var(--btn-bg); opacity: 0.9; }
+        #chat-only-panel { position: fixed; left: 0.75rem; bottom: 4.25rem; z-index: 40; width: min(26rem, calc(100vw - 1.5rem)); max-height: min(70vh, 34rem); background: var(--bg-card); border: 1px solid var(--border-line); border-radius: 1rem; box-shadow: 0 26px 60px -22px rgba(0,0,0,0.6); overflow: hidden; }
+        @media (prefers-reduced-motion: reduce) { .chat-only-fab, .loader-track, .reference-active svg { transition: none !important; animation: none !important; } }
     </style>
 </head>
 <body class="bg-canvas text-ink font-sans antialiased h-screen w-screen overflow-hidden flex flex-col transition-colors duration-200">
@@ -88,6 +97,37 @@
     <!-- TOASTS -->
     <div id="toast-container" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 pointer-events-none max-w-xs w-full"></div>
 
+    <!-- CHAT ONLY MODE (READ-ONLY CODE DISCUSSION — NEVER EDITS) -->
+    <button type="button" id="chat-only-toggle" class="chat-only-fab" aria-pressed="false" title="Chat Only mode (discuss the code file, no edits)">
+        <i data-lucide="messages-square" class="w-4 h-4"></i>
+    </button>
+    <div id="chat-only-panel" class="hidden flex-col">
+        <div class="h-11 px-3.5 border-b border-line flex items-center justify-between gap-2 shrink-0">
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="text-xs font-semibold text-ink shrink-0">Chat Only</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-500 shrink-0 select-none">No edits</span>
+                <span id="chat-only-status" class="text-[10px] text-muted truncate">Chat only · no edits</span>
+            </div>
+            <button type="button" id="chat-only-close" class="p-1 rounded-lg hover:bg-elevated text-muted hover:text-ink cursor-pointer" title="Close Chat Only mode">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+        </div>
+        <div id="chat-only-loader" class="hidden w-full h-0.5 bg-line overflow-hidden"><div class="w-1/2 h-full bg-ink loader-track"></div></div>
+        <div id="chat-only-messages" class="flex-1 overflow-y-auto p-3 space-y-3 min-h-[8rem]">
+            <div class="chat-only-empty text-[11px] text-muted text-center py-6">Ask anything about the current code file. Chat Only mode never edits your code.</div>
+        </div>
+        <div class="p-2.5 border-t border-line shrink-0">
+            <form id="chat-only-form" class="bg-canvas border border-line focus-within:border-ink/40 rounded-xl transition-colors">
+                <textarea id="chat-only-input" rows="2" placeholder="Ask about this file (read-only)..."
+                    class="w-full bg-transparent text-xs text-ink placeholder-muted/60 p-2.5 resize-none focus:outline-none leading-relaxed"></textarea>
+                <div class="flex items-center justify-between px-2.5 pb-2">
+                    <span class="text-[10px] text-muted/70">Enter to send</span>
+                    <button type="submit" id="chat-only-send" class="px-3 py-1 bg-accent hover:opacity-90 disabled:opacity-40 text-accentText text-[11px] font-medium rounded-lg transition-opacity cursor-pointer">Ask</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <!-- TOP BAR -->
     <header class="h-14 px-4 flex items-center justify-between shrink-0 gap-2">
         <div class="flex items-center gap-2.5 min-w-0">
@@ -103,6 +143,10 @@
             </div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
+            <button type="button" id="reference-toggle-btn" aria-pressed="false" title="Reference Project (read-only)"
+                class="p-2 rounded-xl bg-card hover:bg-elevated border border-line text-muted hover:text-ink transition-colors shrink-0 cursor-pointer">
+                <i data-lucide="satellite" class="w-4 h-4"></i>
+            </button>
             <div id="extended-mode-badge" title="Extended Mode: Idle"
                 class="w-7 h-7 rounded-xl border border-line bg-card text-muted/60 flex items-center justify-center text-xs font-semibold select-none transition-all duration-300">E</div>
             <button type="button" id="new-project-btn" class="px-3 py-1.5 rounded-xl bg-card hover:bg-elevated border border-line text-xs font-medium text-ink flex items-center gap-1.5 transition-colors cursor-pointer">
@@ -368,9 +412,12 @@
         const auth = getAuth(app);
         const db = getFirestore(app);
         const CHUNK_SIZE = 450000;
+        const REFERENCE_CONTEXT_EXCERPT_LIMIT = 6000;
 
         const state = {
             user: null, isSignUpMode: false, isProcessing: false, isPreviewFullscreen: false,
+            chatOnlyActive: false, chatOnlyBusy: false, chatOnlyHistory: [],
+            referenceActive: false, referenceProjectId: null, referenceTitle: '', referenceLanguage: '', referenceCode: '', referenceBusy: false, referencePickPending: false,
             extendedModeActive: false, qaAutoTuneEnabled: true, theme: 'dark',
             currentProjectId: null, projectTitle: 'Untitled Project', projects: [],
             chatHistory: [], latestCode: '', latestLanguage: 'html', isDevReviewed: false, qaCycles: 0,
@@ -442,13 +489,77 @@
             b.title = active ? 'Extended Mode: Active' : 'Extended Mode: Idle';
         }
 
+        function updateReferenceButton() {
+            const btn = $('reference-toggle-btn');
+            if (!btn) return;
+            const active = Boolean(state.referenceActive);
+            btn.setAttribute('aria-pressed', String(active));
+            btn.className = `p-2 rounded-xl border transition-colors shrink-0 cursor-pointer ${active ? 'reference-active bg-elevated border-ink/40 text-ink' : 'bg-card hover:bg-elevated border-line text-muted hover:text-ink'}`;
+            btn.title = state.referenceProjectId
+                ? `Reference: ${state.referenceTitle || 'Untitled Project'}${active ? '' : ' (inactive)'}`
+                : 'Reference Project (read-only)';
+            btn.disabled = Boolean(state.referenceBusy);
+            refreshIcons();
+        }
+
+        function resetReferenceState() {
+            state.referenceActive = false;
+            state.referenceProjectId = null;
+            state.referenceTitle = '';
+            state.referenceLanguage = '';
+            state.referenceCode = '';
+            state.referenceBusy = false;
+            state.referencePickPending = false;
+            updateReferenceButton();
+        }
+
+        async function loadReferenceProject(projectId, activate = true) {
+            if (!state.user || !projectId || state.referenceBusy) return false;
+            const proj = state.projects.find((p) => p.id === projectId);
+            if (!proj) {
+                resetReferenceState();
+                showToast('Reference project not found', true);
+                return false;
+            }
+            state.referenceBusy = true;
+            state.referenceProjectId = projectId;
+            state.referenceTitle = proj.title || 'Untitled Project';
+            state.referenceLanguage = proj.latestLanguage || 'html';
+            state.referenceCode = '';
+            state.referenceActive = false;
+            updateReferenceButton();
+            try {
+                let code = proj.latestCode || '';
+                if (proj.isChunked) {
+                    const snap = await getDocs(userChunksCol(state.user.uid, projectId));
+                    code = snap.docs.map((c) => c.data()).sort((a, b) => a.index - b.index).map((p) => p.data || '').join('');
+                }
+                if (state.referenceProjectId !== projectId) return false;
+                state.referenceCode = code;
+                state.referenceActive = Boolean(activate);
+                if (state.referenceActive) showToast(`Reference: ${state.referenceTitle}`);
+                return true;
+            } catch (err) {
+                if (state.referenceProjectId === projectId) {
+                    resetReferenceState();
+                    showToast(`Could not load reference: ${err.code || err.message}`, true);
+                }
+                return false;
+            } finally {
+                if (state.referenceProjectId === projectId) {
+                    state.referenceBusy = false;
+                    updateReferenceButton();
+                }
+            }
+        }
+
         // Drawers & Fullscreen
         const toggleDrawer = (drawerId, backdropId, show, hiddenClass) => {
             $(drawerId).classList.toggle(hiddenClass, !show);
             $(backdropId).classList.toggle('hidden', !show);
         };
         $('toggle-projects-btn').onclick = () => toggleDrawer('projects-drawer', 'projects-backdrop', true, '-translate-x-[115%]');
-        $('close-projects-btn').onclick = $('projects-backdrop').onclick = () => toggleDrawer('projects-drawer', 'projects-backdrop', false, '-translate-x-[115%]');
+        $('close-projects-btn').onclick = $('projects-backdrop').onclick = () => { state.referencePickPending = false; toggleDrawer('projects-drawer', 'projects-backdrop', false, '-translate-x-[115%]'); };
         $('toggle-inspector-btn').onclick = () => toggleDrawer('inspector-drawer', 'inspector-backdrop', true, 'translate-x-[115%]');
         $('close-inspector-btn').onclick = $('inspector-backdrop').onclick = () => toggleDrawer('inspector-drawer', 'inspector-backdrop', false, 'translate-x-[115%]');
 
@@ -468,7 +579,11 @@
             refreshIcons();
         }
         $('fullscreen-preview-btn').onclick = () => setPreviewFullscreen(!state.isPreviewFullscreen);
-        document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.isPreviewFullscreen) setPreviewFullscreen(false); });
+        document.addEventListener('keydown', (e) => {
+            if (e.key !== 'Escape') return;
+            if (state.chatOnlyActive) { setChatOnlyMode(false); return; }
+            if (state.isPreviewFullscreen) setPreviewFullscreen(false);
+        });
 
         // Authentication
         $('auth-toggle-btn').onclick = () => {
@@ -575,6 +690,10 @@
             if (!state.user) return;
             state.unsubscribes.push(onSnapshot(userProjectsCol(state.user.uid), (snap) => {
                 state.projects = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+                if (state.referenceProjectId && !state.projects.some((p) => p.id === state.referenceProjectId)) {
+                    resetReferenceState();
+                    showToast('Referenced project no longer available', true);
+                }
                 renderProjectsList();
             }, (err) => showToast(`Firebase read error: ${err.code || err.message}`, true)));
         }
@@ -647,6 +766,10 @@
                 } catch (_) { showToast('Could not load chunked code', true); }
             }
             state.latestCode = code;
+            // Reset Chat Only context so it never mixes files across projects
+            state.chatOnlyHistory = [];
+            $('chat-only-messages').innerHTML = '<div class="chat-only-empty text-[11px] text-muted text-center py-6">Ask anything about the current code file. Chat Only mode never edits your code.</div>';
+            if (state.chatOnlyActive) $('chat-only-status').textContent = code ? `Chat only · ${code.length.toLocaleString()} chars loaded` : 'Chat only · no code loaded yet';
             if (code) setCodeOutput(code, state.latestLanguage, state.isDevReviewed);
             else clearCodeDisplay();
             renderProjectsList();
@@ -661,7 +784,13 @@
         }
 
         function resetWorkspace() {
+            resetReferenceState();
             Object.assign(state, { currentProjectId: null, projectTitle: 'Untitled Project', chatHistory: [], latestCode: '', latestLanguage: 'html', isDevReviewed: false });
+            state.chatOnlyHistory = [];
+            state.chatOnlyBusy = false;
+            setChatOnlyMode(false);
+            $('chat-only-messages').innerHTML = '<div class="chat-only-empty text-[11px] text-muted text-center py-6">Ask anything about the current code file. Chat Only mode never edits your code.</div>';
+            $('chat-only-loader').classList.add('hidden');
             setExtendedMode(false); setSyncStatus('');
             $('project-title-input').value = state.projectTitle;
             $('chat-messages').innerHTML = '<div class="text-xs text-muted text-center py-10">What would you like to build today?</div>';
@@ -693,13 +822,37 @@
                     } catch (_) { showToast('Could not delete project', true); }
                 };
                 row.appendChild(del);
-                row.onclick = () => loadProject(proj);
+                row.onclick = () => {
+                    if (state.referencePickPending) {
+                        state.referencePickPending = false;
+                        toggleDrawer('projects-drawer', 'projects-backdrop', false, '-translate-x-[115%]');
+                        loadReferenceProject(proj.id, true);
+                        return;
+                    }
+                    loadProject(proj);
+                };
                 list.appendChild(row);
             });
             refreshIcons();
         }
 
         $('new-project-btn').onclick = () => { resetWorkspace(); showToast('Started new project'); };
+        $('reference-toggle-btn').onclick = () => {
+            if (state.referenceBusy) return;
+            if (state.referenceActive) {
+                state.referenceActive = false;
+                updateReferenceButton();
+                showToast('Reference disabled');
+                return;
+            }
+            if (state.referenceProjectId) {
+                loadReferenceProject(state.referenceProjectId, true);
+                return;
+            }
+            state.referencePickPending = true;
+            toggleDrawer('projects-drawer', 'projects-backdrop', true, '-translate-x-[115%]');
+            showToast('Select a project to use as read-only reference');
+        };
         $('project-title-input').onchange = () => {
             state.projectTitle = $('project-title-input').value.trim() || 'Untitled Project';
             $('project-title-input').value = state.projectTitle;
@@ -718,7 +871,7 @@
         $('save-qa-prompt-btn').onclick = () => updateEnginePrompt('QualityAssuranceEngine', $('insp-qa-prompt').value, 'QualityAssuranceEngine prompt saved');
 
         // AI API Client (Single clean implementation with retry & backoff)
-        async function callEngine({ api, Slug }, messages, { retries = 3, stepLabel = '' } = {}) {
+        async function callEngine({ api, Slug }, messages, { retries = 3, stepLabel = '', silent = false } = {}) {
             const cleanApi = String(api || '').replace(/^["']|["']$/g, '').trim();
             const cleanSlug = String(Slug || '').replace(/^["']|["']$/g, '').trim();
             if (!cleanApi || !cleanSlug) throw new Error('Missing API key or model Slug in Firebase Backend collection.');
@@ -733,7 +886,7 @@
                     const res = await fetch(endpoint, { method: 'POST', headers, body: JSON.stringify({ model: cleanSlug, messages, temperature: 0.25 }) });
                     if ([429, 502, 503, 504].includes(res.status) && attempt < retries) {
                         const waitSec = (attempt + 1) * 4;
-                        setLoader(true, `${stepLabel || 'Model busy'} — retrying in ${waitSec}s...`, '');
+                        if (!silent) setLoader(true, `${stepLabel || 'Model busy'} — retrying in ${waitSec}s...`, '');
                         await sleep(waitSec * 1000);
                         continue;
                     }
@@ -744,7 +897,7 @@
                 } catch (err) {
                     if ((err instanceof TypeError || /load failed|failed to fetch|network/i.test(err.message || '')) && attempt < retries) {
                         const waitSec = (attempt + 1) * 3;
-                        setLoader(true, `Connection dropped — retrying in ${waitSec}s...`, '');
+                        if (!silent) setLoader(true, `Connection dropped — retrying in ${waitSec}s...`, '');
                         await sleep(waitSec * 1000);
                         continue;
                     }
@@ -755,6 +908,15 @@
 
         function buildSafeCodeContext(code) {
             return code || '';
+        }
+
+        function buildReferenceContext() {
+            if (!state.referenceActive || !state.referenceCode) return '';
+            const full = String(state.referenceCode || '');
+            const truncated = full.length > REFERENCE_CONTEXT_EXCERPT_LIMIT;
+            const excerpt = truncated ? full.slice(0, REFERENCE_CONTEXT_EXCERPT_LIMIT) : full;
+            const note = truncated ? `\nExcerpt truncated to ${REFERENCE_CONTEXT_EXCERPT_LIMIT} chars (full length ${full.length.toLocaleString()} chars).` : '';
+            return `\n\nREFERENCE CONTEXT (READ-ONLY):\nProject: ${state.referenceTitle || 'Untitled Project'}\nLanguage: ${state.referenceLanguage || 'unknown'}${note}\n\`\`\`${state.referenceLanguage || 'text'}\n${excerpt}\n\`\`\`\nDo not merge this reference code into the active project or use it as output for the active project. It is provided only for read-only comparison and discussion.`;
         }
 
         function extractCode(text) {
@@ -825,6 +987,7 @@
 
         // Multi-Engine Pipeline
         async function runPipeline(userPrompt) {
+            if (state.chatOnlyActive) { showToast('Chat Only mode is on — editing is disabled. Close it to make changes.', true); return; }
             if (state.isProcessing || !userPrompt.trim()) return;
             state.isProcessing = true;
             $('send-btn').disabled = $('cm-floating-send').disabled = true;
@@ -839,6 +1002,7 @@
             const wantsRewrite = /\b(redo|rewrite|from scratch|entire (code|file|ui)|start over)\b/i.test(userPrompt);
             const useSurgical = hasExisting && !wantsRewrite;
             const totalSteps = state.qaAutoTuneEnabled ? 3 : 2;
+            const referenceContext = buildReferenceContext();
 
             const modeHint = useSurgical
                 ? `\n\nSURGICAL LINE-EDIT MODE:\nOutput targeted SEARCH/REPLACE blocks for ONLY the lines that need to change:\n<<<<<<< SEARCH\nexact existing lines\n=======\nnew replacement lines\n>>>>>>> REPLACE`
@@ -851,7 +1015,7 @@
             try {
                 // 1. Engine1
                 setLoader(true, useSurgical ? 'Engine1 preparing edits...' : 'Engine1 writing code...', `1 of ${totalSteps}`);
-                const e1System = (state.engines.engine1.Prompt.trim() || 'You are Engine1. Write clean, complete, runnable code without placeholders.') + modeHint;
+                const e1System = (state.engines.engine1.Prompt.trim() || 'You are Engine1. Write clean, complete, runnable code without placeholders.') + modeHint + referenceContext;
                 const e1Msgs = [{ role: 'system', content: e1System }, ...recentHistory];
                 if (hasExisting) {
                     e1Msgs.push({ role: 'user', content: `Current code (${state.latestLanguage}, ${state.latestCode.length} chars):\n\`\`\`${state.latestLanguage}\n${buildSafeCodeContext(state.latestCode)}\n\`\`\`\n\nApply my latest request.` });
@@ -883,7 +1047,7 @@
 
                 // 2. DevEngine
                 setLoader(true, 'DevEngine reviewing & verifying...', `2 of ${totalSteps}`);
-                const devBase = (state.engines.dev.Prompt.trim() || 'You are DevEngine, a senior code reviewer and debugger. Fix any syntax errors, logic bugs, or broken UI.') + modeHint;
+                const devBase = (state.engines.dev.Prompt.trim() || 'You are DevEngine, a senior code reviewer and debugger. Fix any syntax errors, logic bugs, or broken UI.') + modeHint + referenceContext;
                 const devSystem = useSurgical
                     ? `${devBase}\n\nIf everything works properly, reply with [VERIFIED_OK] followed by a brief summary. Only output SEARCH/REPLACE blocks if a bug needs fixing.`
                     : `${devBase}\n\nIf the code is still partly complete or has breaks, include [EXTENDED_MODE] and output the completed code.`;
@@ -960,7 +1124,8 @@
                 showToast(err.message || 'Pipeline error', true);
             } finally {
                 state.isProcessing = false;
-                $('send-btn').disabled = $('cm-floating-send').disabled = false;
+                $('send-btn').disabled = $('cm-floating-send').disabled = state.chatOnlyActive;
+                $('chat-only-send').disabled = !state.chatOnlyActive || state.chatOnlyBusy;
                 setLoader(false);
             }
         }
@@ -1004,6 +1169,7 @@
         const bindChatSubmit = (formId, inputId) => {
             $(formId).onsubmit = (e) => {
                 e.preventDefault();
+                if (state.chatOnlyActive) return showToast('Chat Only mode is on — editing is disabled. Close it to make changes.', true);
                 const val = $(inputId).value;
                 if (!val.trim() || state.isProcessing) return;
                 $(inputId).value = '';
@@ -1021,6 +1187,106 @@
             if (open) $('cm-floating-input').focus();
         };
         $('cm-floating-close').onclick = () => { $('cm-floating-window').classList.add('hidden'); $('cm-floating-window').classList.remove('flex'); };
+
+        // ── CHAT ONLY MODE: read-only discussion of the full code file with Engine1 ──
+        function setChatOnlyMode(active) {
+            state.chatOnlyActive = Boolean(active);
+            const panel = $('chat-only-panel');
+            panel.classList.toggle('hidden', !state.chatOnlyActive);
+            panel.classList.toggle('flex', state.chatOnlyActive);
+            const fab = $('chat-only-toggle');
+            fab.className = `chat-only-fab ${state.chatOnlyActive ? 'chat-only-fab-on' : ''}`;
+            fab.setAttribute('aria-pressed', String(state.chatOnlyActive));
+            fab.title = state.chatOnlyActive ? 'Close Chat Only mode' : 'Chat Only mode (discuss the code file, no edits)';
+            $('send-btn').disabled = state.chatOnlyActive || state.isProcessing;
+            $('cm-floating-send').disabled = state.chatOnlyActive || state.isProcessing;
+            $('chat-only-send').disabled = !state.chatOnlyActive || state.chatOnlyBusy || state.isProcessing;
+            $('chat-only-status').textContent = state.chatOnlyActive
+                ? (state.latestCode ? `Chat only · ${state.latestCode.length.toLocaleString()} chars loaded` : 'Chat only · no code loaded yet')
+                : 'Chat only · no edits';
+            if (state.chatOnlyActive) { refreshIcons(); $('chat-only-input').focus(); }
+        }
+
+        function appendChatOnlyMessage(role, content, shouldScroll = true) {
+            const safe = String(content || '').trim();
+            if (!safe) return;
+            const box = $('chat-only-messages');
+            const empty = box.querySelector('.chat-only-empty');
+            if (empty) empty.remove();
+            const div = document.createElement('div');
+            if (role === 'user') {
+                div.className = 'flex justify-end';
+                div.innerHTML = `<div class="max-w-[85%] bg-accent text-accentText px-3 py-2 rounded-2xl rounded-tr-sm text-[13px] leading-relaxed">${escapeHtml(safe).replace(/\n/g, '<br>')}</div>`;
+            } else if (role === 'assistant') {
+                div.className = 'bg-elevated/70 border border-line px-3.5 py-2.5 rounded-2xl rounded-tl-sm text-[13px] text-ink prose dark:prose-invert max-w-none overflow-hidden';
+                div.innerHTML = window.marked ? window.marked.parse(safe) : `<p>${escapeHtml(safe).replace(/\n/g, '<br>')}</p>`;
+                div.querySelectorAll('pre code').forEach(safeHighlight);
+            } else {
+                div.className = 'p-2.5 rounded-xl bg-red-500/10 border border-red-500/20 text-red-500 text-[11px]';
+                div.textContent = safe;
+            }
+            box.appendChild(div);
+            if (shouldScroll) box.scrollTop = box.scrollHeight;
+        }
+
+        async function runChatOnly(userPrompt) {
+            if (!userPrompt.trim() || state.chatOnlyBusy || state.isProcessing) return;
+            state.chatOnlyBusy = true;
+            $('chat-only-send').disabled = true;
+            $('chat-only-loader').classList.remove('hidden');
+            $('chat-only-status').textContent = 'Loading full code file...';
+            appendChatOnlyMessage('user', userPrompt);
+            state.chatOnlyHistory.push({ role: 'user', content: userPrompt });
+            try {
+                const code = state.latestCode || '';
+                const basePrompt = state.engines.engine1.Prompt.trim() || 'You are Engine1. Write clean, complete, runnable code without placeholders.';
+                const referenceContext = buildReferenceContext();
+                const chatOnlySystem = basePrompt
+                    + '\n\nCHAT ONLY MODE (STRICT READ-ONLY):\n'
+                    + 'The user only wants to talk about the current code file. Explain, review, reason about tradeoffs, and answer questions.\n'
+                    + 'Do NOT output SEARCH/REPLACE blocks, diffs, patches, or replacement files. Do NOT generate edited code of any kind.\n'
+                    + 'If the user asks for a change, describe precisely what would change and tell them to switch Chat Only mode off to apply it.\n'
+                    + 'Never claim you cannot see or remember the file: the full current file is provided below.'
+                    + referenceContext;
+                const msgs = [{ role: 'system', content: chatOnlySystem }, ...state.chatOnlyHistory.slice(-30)];
+                msgs.push({
+                    role: 'user',
+                    content: `PROJECT: ${state.projectTitle || 'Untitled Project'}\nLANGUAGE: ${state.latestLanguage || 'html'}\nCHARS: ${code.length}\n\nFULL CURRENT CODE FILE:\n\`\`\`${state.latestLanguage || 'html'}\n${buildSafeCodeContext(code)}\n\`\`\`\n\nDiscuss this file. Read-only: no edits.`
+                });
+                $('chat-only-status').textContent = 'Engine1 is reading the file...';
+                const res = await callEngine(state.engines.engine1, msgs, { stepLabel: 'Chat Only', silent: true });
+                const answer = String(res.content || '').trim() || 'I could not produce a response. Please try again.';
+                state.chatOnlyHistory.push({ role: 'assistant', content: answer });
+                appendChatOnlyMessage('assistant', answer);
+                $('chat-only-status').textContent = `Chat only · ${code.length.toLocaleString()} chars · no edits`;
+            } catch (err) {
+                const msg = err.message || 'Chat Only request failed';
+                appendChatOnlyMessage('error', msg);
+                showToast(msg, true);
+                $('chat-only-status').textContent = 'Chat only · request failed';
+            } finally {
+                state.chatOnlyBusy = false;
+                $('chat-only-send').disabled = !state.chatOnlyActive || state.isProcessing;
+                $('chat-only-loader').classList.add('hidden');
+            }
+        }
+
+        $('chat-only-toggle').onclick = () => {
+            if (!state.chatOnlyActive && state.isProcessing) return showToast('Wait for the current run to finish first', true);
+            setChatOnlyMode(!state.chatOnlyActive);
+        };
+        $('chat-only-close').onclick = () => setChatOnlyMode(false);
+        $('chat-only-form').onsubmit = (e) => {
+            e.preventDefault();
+            if (!state.chatOnlyActive || state.chatOnlyBusy || state.isProcessing) return;
+            const val = $('chat-only-input').value;
+            if (!val.trim()) return;
+            $('chat-only-input').value = '';
+            runChatOnly(val);
+        };
+        $('chat-only-input').onkeydown = (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); $('chat-only-form').dispatchEvent(new Event('submit')); }
+        };
 
         function switchWorkspaceTab(target) {
             document.querySelectorAll('.ws-tab-btn').forEach((b) => {
@@ -1051,6 +1317,7 @@
         // Upload, Paste, Copy, Download
         $('upload-code-btn').onclick = () => $('upload-file-input').click();
         $('upload-file-input').onchange = (e) => {
+            if (state.chatOnlyActive) { showToast('Chat Only mode is on — uploads are disabled', true); $('upload-file-input').value = ''; return; }
             const file = e.target.files?.[0];
             if (!file) return;
             const reader = new FileReader();
@@ -1069,6 +1336,7 @@
         $('paste-code-btn').onclick = () => { switchWorkspaceTab('code'); $('paste-code-textarea').value = state.latestCode || ''; $('paste-code-modal').classList.replace('hidden', 'flex'); $('paste-code-textarea').focus(); };
         $('cancel-paste-btn').onclick = () => $('paste-code-modal').classList.replace('flex', 'hidden');
         $('apply-paste-btn').onclick = async () => {
+            if (state.chatOnlyActive) { showToast('Chat Only mode is on — code changes are disabled', true); $('cancel-paste-btn').click(); return; }
             const pasted = $('paste-code-textarea').value;
             $('cancel-paste-btn').click();
             if (!pasted.trim()) return;
